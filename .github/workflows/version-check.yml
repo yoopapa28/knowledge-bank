@@ -1,0 +1,81 @@
+name: Version + changelog check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify VERSION bumped and CHANGELOG updated
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          echo "Comparing $BASE_SHA...$HEAD_SHA"
+          changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "Files changed in this PR:"
+          echo "$changed"
+
+          if ! echo "$changed" | grep -qx 'CHANGELOG.md'; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md was not updated in this PR. Add an entry under ## [Unreleased]."
+            exit 1
+          fi
+
+          if ! echo "$changed" | grep -qx 'VERSION'; then
+            echo "::error file=VERSION::VERSION was not changed in this PR. Bump it (semver)."
+            exit 1
+          fi
+
+          base_version=$(git show "$BASE_SHA:VERSION" | tr -d '[:space:]')
+          head_version=$(tr -d '[:space:]' < VERSION)
+
+          echo "base VERSION: $base_version"
+          echo "head VERSION: $head_version"
+
+          python3 - "$base_version" "$head_version" <<'PY'
+          import re, sys
+
+          base, head = sys.argv[1], sys.argv[2]
+          pat = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
+
+          mb, mh = pat.match(base), pat.match(head)
+          if not mb:
+              print(f"::error file=VERSION::Base VERSION '{base}' is not valid semver (X.Y.Z).")
+              sys.exit(1)
+          if not mh:
+              print(f"::error file=VERSION::New VERSION '{head}' is not valid semver (X.Y.Z).")
+              sys.exit(1)
+
+          tb = tuple(int(x) for x in mb.groups())
+          th = tuple(int(x) for x in mh.groups())
+
+          if th <= tb:
+              print(f"::error file=VERSION::VERSION must increase. Was {base}, still {head}.")
+              sys.exit(1)
+
+          print(f"OK: {base} -> {head}")
+          PY
+
+          # Make sure CHANGELOG has a non-empty [Unreleased] block OR a new
+          # release block was added in this PR.
+          if ! grep -q '^## \[Unreleased\]' CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md must contain a '## [Unreleased]' heading."
+            exit 1
+          fi
+
+          # Confirm CHANGELOG.md diff is non-trivial (more than just whitespace).
+          if [ -z "$(git diff "$BASE_SHA" "$HEAD_SHA" -- CHANGELOG.md | grep -E '^\+[^+]' | grep -v '^\+\s*$')" ]; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md diff is empty or whitespace-only. Add a real entry."
+            exit 1
+          fi
+
+          echo "Version + changelog check passed."

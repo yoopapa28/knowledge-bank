@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.cursor/
+.aider*
+
+# Logs / OS noise
+*.log
+Thumbs.db
+
+# Local-only artifacts
+.env
+.env.local
+node_modules/
+.cache/
+.serve/
