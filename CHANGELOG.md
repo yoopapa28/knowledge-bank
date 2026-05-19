@@ -19,6 +19,11 @@ Every PR must add an entry under `[Unreleased]` and bump `VERSION` accordingly.
 
 ## [Unreleased]
 
+### Changed
+- CI smoke-test commit — proves `version-check.yml` blocks PRs that skip the
+  VERSION bump or changelog entry, and passes once both are present. The
+  associated branch (`chore/test-ci-gate`) will be deleted without merging.
+
 ## [0.1.0] - 2026-05-18
 
 ### Added
