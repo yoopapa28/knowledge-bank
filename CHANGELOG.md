@@ -31,5 +31,5 @@ Every PR must add an entry under `[Unreleased]` and bump `VERSION` accordingly.
   deploy, CI version+changelog gate.
 - Seeded entries migrated from the original `Hercules.html` draft.
 
-[Unreleased]: https://github.com/REPLACE_ME/knowledge-bank/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/REPLACE_ME/knowledge-bank/releases/tag/v0.1.0
+[Unreleased]: https://github.com/yoopapa28/knowledge-bank/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/yoopapa28/knowledge-bank/releases/tag/v0.1.0
