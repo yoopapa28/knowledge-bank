@@ -1,6 +1,7 @@
 // Knowledge Bank — resource data.
 // Edit this file to add, remove, or reorganize entries. The site renders from
 // here at load time. Keep the structure flat and predictable so diffs are clean.
+// [CI smoke test marker — to be removed]
 
 window.KB = {
   categories: [
