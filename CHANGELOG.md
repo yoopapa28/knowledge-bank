@@ -19,6 +19,12 @@ Every PR must add an entry under `[Unreleased]` and bump `VERSION` accordingly.
 
 ## [Unreleased]
 
+### Added
+- `go-stop/`: a standalone site for learning Go-Stop (고스톱) with a browsable
+  48-card deck, turn and scoring guides, four interactive drills (matching,
+  ten practice hands, counting, go-or-stop simulations) and a full two-player
+  game against the computer. Served at `/go-stop/`.
+
 ## [0.1.0] - 2026-05-18
 
 ### Added
