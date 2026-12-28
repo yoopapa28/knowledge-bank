@@ -3,99 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Learn Go-Stop 고스톱</title>
-<meta name="claude:search" content="An interactive site for learning Go-Stop (고스톱, matgo), the Korean card game played with 화투 hwatu flower cards. Browse the 48-card deck by month, read the turn and scoring rules, work through practice drills, and play full games against one or two computer opponents, with hints. Deep green table with red cards.">
-<!-- Raise ?v= here and in style.css when a file changes, so browsers never mix old and new files. -->
-<link rel="stylesheet" href="style.css?v=0.3.1">
+<title>Go-Stop has moved</title>
+<link rel="canonical" href="https://go-stop-chi.vercel.app/">
+<!-- The script keeps the part after #, so old links to a section still land there. -->
+<script>location.replace("https://go-stop-chi.vercel.app/" + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://go-stop-chi.vercel.app/"></noscript>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1d3f33;color:#eef6ec;font:18px/1.5 system-ui,sans-serif}a{color:inherit}</style>
 </head>
-<body data-view="learn">
-<a class="skip" href="#main">Skip to content</a>
-<header>
-  <a class="mark" href="#top" lang="ko">고스톱</a>
-  <nav aria-label="Main">
-    <a href="#cards">Cards</a><a href="#turn">Turn</a><a href="#scoring">Scoring</a><a href="#practice">Practice</a><a href="#play">Play</a>
-  </nav>
-</header>
-<main id="main">
-
-<div id="learn">
-  <section class="hero" id="top">
-    <h1><span lang="ko">고스톱</span></h1>
-    <div class="fan" id="fan"></div>
-    <div class="intro">
-      <p>Learn Go-Stop, the Korean game played with <span lang="ko">화투</span> flower cards. Match months, build sets, then choose: take your points now, or say “go” and risk them for more.</p>
-      <p class="acts"><a class="btn" href="#cards">Start with the cards</a> <a class="link" href="#play">Go straight to a game</a></p>
-    </div>
-  </section>
-
-  <section class="pale" id="cards">
-    <div class="wrap">
-      <h2>The deck is a year</h2>
-      <p class="lead">Twelve months, four cards each, one plant per month. Two cards match when they share a month, so learning the plants is most of learning the game. Tap any card.</p>
-      <div class="chips" id="chips" role="group" aria-label="Highlight a set"></div>
-      <div>
-        <div class="year" id="year"></div>
-        <div class="detail" id="detail" aria-live="polite"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="deep" id="turn">
-    <div class="wrap">
-      <h2>Every turn: play one, flip one</h2>
-      <p class="lead">Two players hold ten cards each, with eight face up on the floor and the rest in a face-down deck. With three, it is seven each and six on the floor.</p>
-      <ol class="steps" id="steps"></ol>
-      <p class="after">No match? The card stays on the floor for someone else to take. If two floor cards share the month, you choose one. If all three are there, you take the lot.</p>
-      <p><a class="btn" href="#practice-hands">Try a turn yourself</a></p>
-    </div>
-  </section>
-
-  <section class="pale" id="scoring">
-    <div class="wrap">
-      <h2>What your pile is worth</h2>
-      <p class="lead">Cards you take go face up in front of you. Only these groups score, and you can score several at once.</p>
-      <div class="scores" id="scores"></div>
-      <p class="note"><b>The September cup is two cards in one.</b> <span lang="ko">국준</span> gukjun can count as an animal or as double junk, whichever suits you. This site always picks the better side.</p>
-    </div>
-  </section>
-
-  <section class="deep" id="go-or-stop">
-    <div class="wrap">
-      <h2>At 7 points, you decide</h2>
-      <p class="lead">Stop, and the hand ends with you paid. Say go, and play continues for a bonus. You can call again only after your score rises, and if the other player gets to 7 and stops first, they collect double.</p>
-      <div class="ladder" id="ladder" role="img" aria-label="What a 7 point pile pays: stop 7, one go 8, two go 9, three go 20, four go 44."></div>
-      <h3>What doubles the bill</h3>
-      <p class="lead">Each of these doubles what the loser pays, and they multiply together. Tap a few and watch a 7 point win grow.</p>
-      <p class="billsum" id="billsum" aria-live="polite"></p>
-      <div class="doubles" id="doubles"></div>
-      <details>
-        <summary>Three players, and house rules</summary>
-        <p>With three players you can call at 3 points, and pi-bak applies at 5 junk or fewer. A steal takes one junk from each opponent. Play passes to the right. The winner collects from both losers, but if one of them had said go, that player pays both shares. Koreans call this <span lang="ko">독박</span> dokbak. If both had said go, this site charges whoever said it last.</p>
-        <p><a class="link" href="#play">Play with three</a></p>
-        <p>Rules vary by family and by app. Agree before you play on: the third go (here it adds 3 points, then doubles), the pi-bak limit (here 7 or fewer with two players), shaking, and draws. Many sets also add bonus junk cards, which this site leaves out.</p>
-      </details>
-    </div>
-  </section>
-</div>
-
-<div id="practice" hidden>
-  <section class="deep tall">
-    <div class="wrap">
-      <div class="tabs" id="tabs" role="group" aria-label="Choose a drill"></div>
-      <div id="drill"></div>
-    </div>
-  </section>
-</div>
-
-<div id="play" hidden>
-  <h2 class="sr">Play a full game</h2>
-  <div class="game" id="game"></div>
-</div>
-
-</main>
-<footer id="foot"><div class="wrap"><p>Practice points only. No money, no accounts.</p><p id="credit">Card drawings by Marcus Richert, based on hanafuda by Louie Mantia, from <a href="https://commons.wikimedia.org/wiki/Category:SVG_Hwatu">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p></div></footer>
-<div class="sr" id="live" aria-live="polite"></div>
-<script src="engine.js?v=0.3.1"></script>
-<script src="app.js?v=0.3.1"></script>
+<body>
+<p>Go-Stop has moved to <a href="https://go-stop-chi.vercel.app/">go-stop-chi.vercel.app</a>.</p>
 </body>
 </html>

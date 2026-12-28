@@ -48,6 +48,10 @@ Every PR must add an entry under `[Unreleased]` and bump `VERSION` accordingly.
 - Go-Stop: after an update, browsers could show the new page with old saved
   files for up to ten minutes, such as the old "What doubles the bill" list.
 
+### Removed
+- Go-Stop now lives on its own site, https://go-stop-chi.vercel.app/. The game's
+  files are gone from this repo, and `go-stop/` only forwards the old link.
+
 ## [0.1.0] - 2026-05-18
 
 ### Added
