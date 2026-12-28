@@ -45,6 +45,8 @@ Every PR must add an entry under `[Unreleased]` and bump `VERSION` accordingly.
 ### Fixed
 - Go-Stop: pressing "Deal the next hand" while a special move was still being
   announced lost that hand's points.
+- Go-Stop: after an update, browsers could show the new page with old saved
+  files for up to ten minutes, such as the old "What doubles the bill" list.
 
 ## [0.1.0] - 2026-05-18
 
