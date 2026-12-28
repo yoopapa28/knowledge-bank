@@ -6,16 +6,16 @@
   const T = (type, name, extra) => Object.assign({ type, name, pi: type === "pi" ? 1 : 0 }, extra);
   const P = () => T("pi", "junk");
   const DECK = [
-    [T("gwang", "crane"), T("tti", "red poem ribbon", { set: "hong" }), P(), P()],
-    [T("yeol", "warbler", { set: "godori" }), T("tti", "red poem ribbon", { set: "hong" }), P(), P()],
-    [T("gwang", "curtain"), T("tti", "red poem ribbon", { set: "hong" }), P(), P()],
-    [T("yeol", "cuckoo", { set: "godori" }), T("tti", "plain red ribbon", { set: "cho" }), P(), P()],
-    [T("yeol", "bridge"), T("tti", "plain red ribbon", { set: "cho" }), P(), P()],
-    [T("yeol", "butterflies"), T("tti", "blue ribbon", { set: "cheong" }), P(), P()],
-    [T("yeol", "boar"), T("tti", "plain red ribbon", { set: "cho" }), P(), P()],
+    [T("gwang", "crane"), T("tti", "hongdan ribbon", { set: "hong" }), P(), P()],
+    [T("yeol", "warbler", { set: "godori" }), T("tti", "hongdan ribbon", { set: "hong" }), P(), P()],
+    [T("gwang", "curtain"), T("tti", "hongdan ribbon", { set: "hong" }), P(), P()],
+    [T("yeol", "cuckoo", { set: "godori" }), T("tti", "chodan ribbon", { set: "cho" }), P(), P()],
+    [T("yeol", "bridge"), T("tti", "chodan ribbon", { set: "cho" }), P(), P()],
+    [T("yeol", "butterflies"), T("tti", "cheongdan ribbon", { set: "cheong" }), P(), P()],
+    [T("yeol", "boar"), T("tti", "chodan ribbon", { set: "cho" }), P(), P()],
     [T("gwang", "full moon"), T("yeol", "geese", { set: "godori" }), P(), P()],
-    [T("yeol", "sake cup", { cup: true }), T("tti", "blue ribbon", { set: "cheong" }), P(), P()],
-    [T("yeol", "deer"), T("tti", "blue ribbon", { set: "cheong" }), P(), P()],
+    [T("yeol", "sake cup", { cup: true }), T("tti", "cheongdan ribbon", { set: "cheong" }), P(), P()],
+    [T("yeol", "deer"), T("tti", "cheongdan ribbon", { set: "cheong" }), P(), P()],
     [T("gwang", "phoenix"), T("pi", "double junk", { pi: 2 }), P(), P()],
     [T("gwang", "rain man", { rain: true }), T("yeol", "swallow"), T("tti", "rain ribbon"), T("pi", "double junk", { pi: 2 })],
   ];

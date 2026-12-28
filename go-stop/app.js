@@ -45,14 +45,14 @@ $("#fan").innerHTML = ["1-1", "3-1", "8-1", "11-1", "12-1"].map((id, i) => tap(i
 
 const FILTERS = [
   ["all", "Whole deck", "", IDS, ""],
-  ["gwang", "Brights", "광", IDS.filter((i) => CARDS[i].type === "gwang"), "The five brights carry a 광 seal. Three score 3 points, four score 4, all five score 15. A three that includes December’s rain man scores only 2."],
+  ["gwang", "Brights", "광", IDS.filter((i) => CARDS[i].type === "gwang"), "The five brights carry a red 光 seal, read gwang. Three score 3 points, four score 4, all five score 15. A three that includes December’s rain man scores only 2."],
   ["godori", "Godori", "고도리", SETS.godori.ids, "Five birds on three cards: February’s warbler, April’s cuckoo and August’s three geese. Worth 5 points together, the best small set in the deck."],
-  ["hong", "Hongdan", "홍단", SETS.hong.ids, "Red ribbons with writing: January, February and March. 3 points."],
-  ["cheong", "Cheongdan", "청단", SETS.cheong.ids, "Blue ribbons: June, September and October. 3 points."],
+  ["hong", "Hongdan", "홍단", SETS.hong.ids, "Red ribbons marked 홍단: January, February and March. 3 points."],
+  ["cheong", "Cheongdan", "청단", SETS.cheong.ids, "Blue ribbons marked 청단: June, September and October. 3 points."],
   ["cho", "Chodan", "초단", SETS.cho.ids, "Plain red ribbons: April, May and July. 3 points. December’s ribbon is also plain red but does not belong."],
   ["yeol", "Animals", "열끗", IDS.filter((i) => CARDS[i].type === "yeol"), "Nine picture cards, though the bridge and the sake cup are not animals at all. Five score 1 point, and each extra adds 1."],
   ["tti", "Ribbons", "띠", IDS.filter((i) => CARDS[i].type === "tti"), "Ten ribbons of any colour. Five score 1 point, and each extra adds 1."],
-  ["pi", "Junk", "피", IDS.filter((i) => CARDS[i].type === "pi"), "Plants with nothing on them. Ten score 1 point, and each extra adds 1. The yellow-based paulownia and the lightning card count as two."],
+  ["pi", "Junk", "피", IDS.filter((i) => CARDS[i].type === "pi"), "Plants with nothing on them. Ten score 1 point, and each extra adds 1. Two cards, one in November and one in December, are double junk and count as two."],
 ];
 let filter = "all", chosen = "1-1";
 $("#chips").innerHTML = FILTERS.map((f) => `<button type="button" data-act="filter" data-f="${f[0]}">${f[1]}${f[2] ? ` <span lang="ko">${f[2]}</span>` : ""}</button>`).join("");
@@ -91,8 +91,8 @@ $("#steps").innerHTML = [
 $("#scores").innerHTML = [
   ["Brights", "광", ["1-1", "3-1", "8-1"], "3", "points for three", "Four brights score 4 and all five score 15. If one of your three is the December rain man, it scores 2."],
   ["Godori", "고도리", SETS.godori.ids, "5", "points", "The three bird cards: warbler, cuckoo, geese."],
-  ["Hongdan", "홍단", SETS.hong.ids, "3", "points", "Red ribbons with writing."],
-  ["Cheongdan", "청단", SETS.cheong.ids, "3", "points", "Blue ribbons."],
+  ["Hongdan", "홍단", SETS.hong.ids, "3", "points", "Red ribbons marked with their name, 홍단."],
+  ["Cheongdan", "청단", SETS.cheong.ids, "3", "points", "Blue ribbons marked 청단."],
   ["Chodan", "초단", SETS.cho.ids, "3", "points", "Plain red ribbons, but not December’s."],
   ["Any five animals", "열끗", ["5-1", "6-1", "7-1", "10-1", "12-2"], "1", "point", "Each extra animal adds 1. Godori birds count here as well."],
   ["Any five ribbons", "띠", ["1-2", "4-2", "6-2", "7-2", "12-3"], "1", "point", "Each extra ribbon adds 1, on top of any ribbon set."],
@@ -352,7 +352,7 @@ function drawCall() {
 /* ---------- the full game ---------- */
 const gameEl = $("#game");
 let G = store.get("game", null);
-if (!G || !G.s || !G.s.hands) G = null;
+if (!G || !G.s || !["play", "call", "over"].includes(G.s.phase)) G = null; // only settled positions can be resumed
 let U = { o: {}, sel: null, hint: null, busy: false, token: {}, shout: null, odds: null, pickMsg: "" };
 const saveGame = () => store.set("game", G);
 function newRound(first, carry) {
@@ -498,7 +498,7 @@ document.addEventListener("click", (ev) => {
   } else if (a === "round") { const o = G.s.over; newRound(o.winner < 0 ? 0 : o.winner, o.winner < 0 ? G.s.carry * 2 : 1); }
   else if (a === "restart") { G = null; newRound(0, 1); }
 });
-document.addEventListener("change", (e) => { if (e.target.id === "assist") { G.assist = e.target.checked; saveGame(); drawGame(); } });
+document.addEventListener("change", (e) => { if (e.target.id === "assist") { G.assist = e.target.checked; if (!U.busy) saveGame(); drawGame(); } });
 
 function route() {
   const h = location.hash.slice(1), view = h.startsWith("practice") ? "practice" : h === "play" ? "play" : "learn", was = document.body.dataset.view;
