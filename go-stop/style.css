@@ -6,7 +6,7 @@
   --deep:#1d3f33;--felt:#17342a;--line:#3c6555;
   --mint:#dcead9;--mint2:#c6dac4;--ink:#10261e;--soft:#3d5a4e;--pale:#eef6ec;--dim:#b3cbbd;
   --pink:#ff7ebd; /* one job: the thing to tap next, or the thing you picked */
-  --ratio:108/168;
+  --ratio:103.2/168.2;
 }
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:64px;-webkit-text-size-adjust:100%}

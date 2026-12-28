@@ -52,7 +52,7 @@ const FILTERS = [
   ["cho", "Chodan", "초단", SETS.cho.ids, "Plain red ribbons: April, May and July. 3 points. December’s ribbon is also plain red but does not belong."],
   ["yeol", "Animals", "열끗", IDS.filter((i) => CARDS[i].type === "yeol"), "Nine picture cards, though the bridge and the sake cup are not animals at all. Five score 1 point, and each extra adds 1."],
   ["tti", "Ribbons", "띠", IDS.filter((i) => CARDS[i].type === "tti"), "Ten ribbons of any colour. Five score 1 point, and each extra adds 1."],
-  ["pi", "Junk", "피", IDS.filter((i) => CARDS[i].type === "pi"), "Plants with nothing on them. Ten score 1 point, and each extra adds 1. Two cards, one in November and one in December, are double junk and count as two."],
+  ["pi", "Junk", "피", IDS.filter((i) => CARDS[i].type === "pi"), "Plants with nothing on them. Ten score 1 point, and each extra adds 1. Two count double: the November paulownia with the red base, and December’s dark gate."],
 ];
 let filter = "all", chosen = "1-1";
 $("#chips").innerHTML = FILTERS.map((f) => `<button type="button" data-act="filter" data-f="${f[0]}">${f[1]}${f[2] ? ` <span lang="ko">${f[2]}</span>` : ""}</button>`).join("");
