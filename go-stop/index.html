@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learn Go-Stop 고스톱</title>
-<meta name="claude:search" content="An interactive site for learning Go-Stop (고스톱, matgo), the Korean card game played with 화투 hwatu flower cards. Browse the 48-card deck by month, read the turn and scoring rules, work through practice drills, and play full two-player hands against the computer with hints. Deep green table with red cards.">
+<meta name="claude:search" content="An interactive site for learning Go-Stop (고스톱, matgo), the Korean card game played with 화투 hwatu flower cards. Browse the 48-card deck by month, read the turn and scoring rules, work through practice drills, and play full games against one or two computer opponents, with hints. Deep green table with red cards.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-view="learn">
@@ -42,7 +42,7 @@
   <section class="deep" id="turn">
     <div class="wrap">
       <h2>Every turn: play one, flip one</h2>
-      <p class="lead">Two players hold ten cards each, with eight face up on the floor and the rest in a face-down deck.</p>
+      <p class="lead">Two players hold ten cards each, with eight face up on the floor and the rest in a face-down deck. With three, it is seven each and six on the floor.</p>
       <ol class="steps" id="steps"></ol>
       <p class="after">No match? The card stays on the floor for someone else to take. If two floor cards share the month, you choose one. If all three are there, you take the lot.</p>
       <p><a class="btn" href="#practice-hands">Try a turn yourself</a></p>
@@ -64,11 +64,14 @@
       <p class="lead">Stop, and the hand ends with you paid. Say go, and play continues for a bonus. You can call again only after your score rises, and if the other player gets to 7 and stops first, they collect double.</p>
       <div class="ladder" id="ladder" role="img" aria-label="What a 7 point pile pays: stop 7, one go 8, two go 9, three go 20, four go 44."></div>
       <h3>What doubles the bill</h3>
-      <dl class="doubles" id="doubles"></dl>
+      <p class="lead">Each of these doubles what the loser pays, and they multiply together. Tap a few and watch a 7 point win grow.</p>
+      <p class="billsum" id="billsum" aria-live="polite"></p>
+      <div class="doubles" id="doubles"></div>
       <details>
         <summary>Three players, and house rules</summary>
-        <p>With three players, deal 7 cards each and 6 to the floor. You can call at 3 points, pi-bak applies at 5 junk or fewer, and a player caught by go-bak pays the other loser’s share too.</p>
-        <p>Rules vary by family and by app. Agree before you play on: the third go (here it adds 3 points, then doubles), the pi-bak limit (here 7 or fewer), shaking, and draws. Many sets also add bonus junk cards, which this site leaves out.</p>
+        <p>With three players you can call at 3 points, and pi-bak applies at 5 junk or fewer. A steal takes one junk from each opponent. Play passes to the right. The winner collects from both losers, but if one of them had said go, that player pays both shares. Koreans call this <span lang="ko">독박</span> dokbak. If both had said go, this site charges whoever said it last.</p>
+        <p><a class="link" href="#play">Play with three</a></p>
+        <p>Rules vary by family and by app. Agree before you play on: the third go (here it adds 3 points, then doubles), the pi-bak limit (here 7 or fewer with two players), shaking, and draws. Many sets also add bonus junk cards, which this site leaves out.</p>
       </details>
     </div>
   </section>

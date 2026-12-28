@@ -1,5 +1,6 @@
-/* Go-Stop rules engine (two-player matgo). No DOM in here: the lessons, the
-   simulator, the computer player and the full game all run on this file. */
+/* Go-Stop rules engine for two players (matgo) or three. No DOM in here: the
+   lessons, the simulator, the computer players and the full game all run on
+   this file. A game with three hands is a three-player game. */
 (function (root) {
   "use strict";
 
@@ -31,9 +32,17 @@
     cheong: { name: "Cheongdan", ko: "청단", pts: 3, ids: ["6-2", "9-2", "10-2"] },
     cho: { name: "Chodan", ko: "초단", pts: 3, ids: ["4-2", "5-2", "7-2"] },
   };
-  const CALL_AT = 7;
+  /* What changes with the number of players. */
+  const TABLE = {
+    2: { hand: 10, floor: 8, call: 7, piBak: 7 },
+    3: { hand: 7, floor: 6, call: 3, piBak: 5 },
+  };
+  const rules = (s) => TABLE[s.hands.length];
   const month = (id) => CARDS[id].m;
-  const other = (p) => 1 - p;
+  const next = (s, p) => (p + 1) % s.hands.length;
+  /* Everyone but p, starting with whoever plays next. */
+  const foes = (s, p) => s.hands.map((_, i) => (p + i) % s.hands.length).slice(1);
+  const foeCards = (s, p) => [].concat(...foes(s, p).map((q) => s.cap[q]));
 
   /* ---------- scoring ---------- */
   function scoreWith(ids, cupAsPi) {
@@ -75,25 +84,37 @@
     return b.total > a.total ? b : a;
   }
 
-  /* Points before and after every "go" bonus and doubling. */
+  /* The bill: what the winner scored, what doubles it for everyone, and what
+     each loser owes. With three players a beaten go-caller pays both shares. */
   function settleUp(s, w) {
-    const l = other(w), sc = score(s.cap[w]);
-    const loserPi = scoreWith(s.cap[l], true).pi;
-    const loserGwang = s.cap[l].filter((id) => CARDS[id].type === "gwang").length;
+    const sc = score(s.cap[w]), losers = foes(s, w), three = losers.length > 1;
     const go = s.go[w], base = s.chongtong ? 10 : sc.total;
     const steps = [], mult = [];
     if (go) steps.push({ name: `${go} go`, add: go });
     if (go >= 3) mult.push({ name: `${go} go`, x: 2 ** (go - 2) });
     if (s.shake[w]) mult.push({ name: s.shake[w] > 1 ? `Shake or bomb, ${s.shake[w]} times` : "Shake or bomb", x: 2 ** s.shake[w] });
-    if (!s.chongtong) {
-      if (sc.pi >= 10 && loserPi <= 7) mult.push({ name: `Pi-bak: loser has only ${loserPi} junk`, x: 2 });
-      if (sc.gwang >= 3 && loserGwang === 0) mult.push({ name: "Gwang-bak: loser has no brights", x: 2 });
-      if (sc.yeol >= 7) mult.push({ name: "Seven or more animals", x: 2 });
-      if (s.go[l]) mult.push({ name: "Go-bak: loser had called go", x: 2 });
-    }
+    if (!s.chongtong && sc.yeol >= 7) mult.push({ name: "Seven or more animals", x: 2 });
     if (s.carry > 1) mult.push({ name: "Last hand was a draw", x: s.carry });
-    const x = mult.reduce((a, m) => a * m.x, 1);
-    return { base, lines: sc.lines, steps, mult, x, total: (base + go) * x };
+    const all = mult.reduce((a, m) => a * m.x, 1);
+    // If both losers had said go, the later caller is the one who gets caught.
+    const caught = losers.filter((q) => s.go[q]).sort((a, b) => (b === s.lastGo) - (a === s.lastGo))[0];
+    const pays = losers.map((p) => {
+      const own = [], pi = scoreWith(s.cap[p], true).pi;
+      if (!s.chongtong) {
+        if (sc.pi >= 10 && pi <= rules(s).piBak) own.push({ key: "pi", n: pi, x: 2 });
+        if (sc.gwang >= 3 && !s.cap[p].some((id) => CARDS[id].type === "gwang")) own.push({ key: "gwang", x: 2 });
+        if (!three && s.go[p]) own.push({ key: "go", x: 2 });
+      }
+      const x = own.reduce((a, m) => a * m.x, all);
+      return { p, mult: own, total: (base + go) * x, by: three && caught !== undefined ? caught : p };
+    });
+    return { base, lines: sc.lines, steps, mult, pays, total: pays.reduce((a, q) => a + q.total, 0) };
+  }
+  /* Points won or lost by each player. */
+  function nets(s) {
+    const n = s.hands.map(() => 0);
+    if (s.over && s.over.winner >= 0) for (const q of s.over.bill.pays) { n[q.by] -= q.total; n[s.over.winner] += q.total; }
+    return n;
   }
 
   /* ---------- state ---------- */
@@ -105,10 +126,11 @@
     }
     return a;
   }
-  function blank(o) {
+  function blank(o, players) {
+    const n = players || 2, zero = () => Array(n).fill(0), none = () => Array.from({ length: n }, () => []);
     return Object.assign({
-      deck: [], floor: [], hands: [[], []], cap: [[], []], turn: 0, go: [0, 0], goAt: [0, 0],
-      shake: [0, 0], shaken: [], free: [0, 0], carry: 1, pend: null, phase: "play", over: null, chongtong: false,
+      deck: [], floor: [], hands: none(), cap: none(), turn: 0, go: zero(), goAt: zero(), lastGo: -1,
+      shake: zero(), shaken: [], free: zero(), carry: 1, pend: null, phase: "play", over: null, chongtong: false,
     }, o);
   }
   function fourOf(ids) {
@@ -116,18 +138,19 @@
     for (const id of ids) if ((n[month(id)] = (n[month(id)] || 0) + 1) === 4) return month(id);
     return 0;
   }
-  function deal(first, carry, rnd) {
+  function deal(first, carry, players, rnd) {
+    const n = players || 2, T = TABLE[n];
     for (;;) {
       const d = shuffle(IDS.slice(), rnd);
-      const s = blank({ turn: first || 0, carry: carry || 1 });
-      s.hands = [d.splice(0, 10), d.splice(0, 10)];
-      s.floor = d.splice(0, 8);
+      const s = blank({ turn: first || 0, carry: carry || 1 }, n);
+      s.hands = s.hands.map(() => d.splice(0, T.hand));
+      s.floor = d.splice(0, T.floor);
       s.deck = d;
       if (fourOf(s.floor)) continue; // four of a month on the floor: deal again
       s.hands.forEach((h) => h.sort((a, b) => month(a) - month(b) || (a < b ? -1 : 1)));
-      const a = fourOf(s.hands[0]), b = fourOf(s.hands[1]);
-      if (a && b) continue;
-      if (a || b) { s.chongtong = true; finish(s, a ? 0 : 1); }
+      const lucky = s.hands.map((h, i) => fourOf(h) ? i : -1).filter((i) => i >= 0);
+      if (lucky.length > 1) continue;
+      if (lucky.length) { s.chongtong = true; finish(s, lucky[0]); }
       return s;
     }
   }
@@ -222,16 +245,18 @@
     const stolen = [];
     if (!last) {
       for (; steal > 0; steal--) {
-        const junk = s.cap[other(p)].filter((id) => CARDS[id].type === "pi").sort((a, b) => CARDS[a].pi - CARDS[b].pi)[0];
-        if (!junk) break;
-        s.cap[other(p)] = s.cap[other(p)].filter((id) => id !== junk);
-        s.cap[p].push(junk);
-        stolen.push(junk);
+        for (const q of foes(s, p)) { // one from each opponent
+          const junk = s.cap[q].filter((id) => CARDS[id].type === "pi").sort((a, b) => CARDS[a].pi - CARDS[b].pi)[0];
+          if (!junk) continue;
+          s.cap[q] = s.cap[q].filter((id) => id !== junk);
+          s.cap[p].push(junk);
+          stolen.push(junk);
+        }
       }
     }
     s.pend = null;
     const total = score(s.cap[p]).total;
-    if (total >= CALL_AT && total > s.goAt[p]) {
+    if (total >= rules(s).call && total > s.goAt[p]) {
       if (last) finish(s, p); else s.phase = "call";
     } else pass(s);
     return { player: p, take, events, stolen, total };
@@ -239,10 +264,12 @@
   const left = (s, p) => s.hands[p].length + s.free[p];
   function pass(s) {
     s.phase = "play";
-    s.turn = other(s.turn);
-    if (left(s, s.turn) === 0) {
-      if (left(s, other(s.turn)) === 0) { s.over = { winner: -1 }; s.phase = "over"; } else s.turn = other(s.turn);
+    for (let i = 0; i < s.hands.length; i++) {
+      s.turn = next(s, s.turn);
+      if (left(s, s.turn)) return;
     }
+    s.over = { winner: -1 };
+    s.phase = "over";
   }
   function finish(s, w) {
     s.phase = "over";
@@ -253,6 +280,7 @@
     const p = s.turn;
     if (!go) return finish(s, p);
     s.go[p]++;
+    s.lastGo = p;
     s.goAt[p] = score(s.cap[p]).total;
     pass(s);
   }
@@ -276,7 +304,7 @@
     }
     return v;
   }
-  const value = (s, p, id) => worth(id, s.cap[p], s.cap[other(p)]) + 0.6 * worth(id, s.cap[other(p)], s.cap[p]);
+  const value = (s, p, id) => worth(id, s.cap[p], foeCards(s, p)) + 0.6 * Math.max(...foes(s, p).map((q) => worth(id, s.cap[q], foeCards(s, q))));
   function rate(s, mv) {
     const p = s.turn;
     if (mv.flip) return 0.4;
@@ -284,8 +312,8 @@
     if (mv.bomb) return 14;
     if (f.length === 3) return f.concat(mv.id).reduce((a, id) => a + v(id), 2);
     if (f.length) return v(mv.id) + Math.max(...f.map(v));
-    // Nothing to take: throwing the card away offers it to the other player.
-    const seen = s.floor.concat(s.cap[0], s.cap[1], s.hands[p]).filter((id) => month(id) === m).length;
+    // Nothing to take: throwing the card away offers it to the others.
+    const seen = s.floor.concat(...s.cap, s.hands[p]).filter((id) => month(id) === m).length;
     return -v(mv.id) * (seen >= 4 ? 0.15 : 1) - (mv.shake ? -3 : 0) + 0.3 * s.hands[p].filter((id) => month(id) === m).length;
   }
   function choose(s) {
@@ -294,9 +322,12 @@
     return best;
   }
   const choosePick = (s) => s.pend.options.slice().sort((a, b) => value(s, s.turn, b) - value(s, s.turn, a))[0];
+  /* Tuned by playing thousands of hands: with three players, go only while
+     nobody else has scored. */
   function wantsGo(s) {
-    const p = s.turn, danger = score(s.cap[other(p)]).total, turns = left(s, p);
-    return turns >= 3 && danger < 5 && s.go[other(p)] === 0;
+    const p = s.turn, q = foes(s, p), danger = Math.max(...q.map((x) => score(s.cap[x]).total)), turns = left(s, p);
+    if (q.some((x) => s.go[x])) return false;
+    return q.length > 1 ? danger < 1 : turns >= 3 && danger < 5;
   }
   /* One whole turn on autopilot, used by the simulator. */
   function auto(s) {
@@ -314,15 +345,15 @@
 
   /* ---------- simulator: reshuffle what player p cannot see, play it out ---------- */
   function reshuffle(s, p, rnd) {
-    const c = clone(s), o = other(p), n = c.hands[o].length;
-    const hidden = shuffle(c.hands[o].concat(c.deck), rnd);
-    c.hands[o] = hidden.splice(0, n);
+    const c = clone(s), q = foes(s, p);
+    const hidden = shuffle(c.deck.concat(...q.map((o) => c.hands[o])), rnd);
+    for (const o of q) c.hands[o] = hidden.splice(0, s.hands[o].length);
     c.deck = hidden;
     return c;
   }
   function playOut(s, p) {
     while (!s.over) auto(s);
-    return s.over.winner < 0 ? 0 : s.over.winner === p ? s.over.bill.total : -s.over.bill.total;
+    return nets(s)[p];
   }
   function simulateCall(s, n, rnd) {
     const p = s.turn, r = { n, win: 0, lose: 0, draw: 0, avg: 0, stop: settleUp(s, p).total };
@@ -330,14 +361,14 @@
       const c = reshuffle(s, p, rnd);
       call(c, true);
       const v = playOut(c, p);
-      if (v > 0) r.win++; else if (v < 0) r.lose++; else r.draw++;
+      if (c.over.winner === p) r.win++; else if (c.over.winner < 0) r.draw++; else r.lose++;
       r.avg += v / n;
     }
     r.better = r.avg > r.stop ? "go" : "stop";
     return r;
   }
   const api = {
-    CARDS, IDS, SETS, CALL_AT, month, other, score, scoreWith, settleUp, shuffle, blank, deal, clone, moves, play, pick, flip,
+    CARDS, IDS, SETS, TABLE, rules, month, foes, nets, score, scoreWith, settleUp, shuffle, blank, deal, clone, moves, play, pick, flip,
     settle, call, left, choose, choosePick, wantsGo, auto, finishTurn, value, rate, simulateCall, onFloor,
   };
   if (typeof module !== "undefined") module.exports = api; else root.GS = api;
