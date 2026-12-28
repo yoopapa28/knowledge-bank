@@ -102,3 +102,51 @@ test("3000 random hands keep all 48 cards and always end", () => {
   }
   assert.ok(wins > draws, `${wins} wins, ${draws} draws`);
 });
+
+/* ---------- three players ---------- */
+const deal3 = (o) => E.blank(o, 3);
+test("three players: 7 each, 6 on the floor, 21 in the deck", () => {
+  let s; do s = E.deal(0, 1, 3); while (s.over);
+  assert.deepEqual([s.hands.map((h) => h.length), s.floor.length, s.deck.length], [[7, 7, 7], 6, 21]);
+});
+test("three players: call at 3, and play passes round the table", () => {
+  const s = deal3({ floor: ["3-3", "5-3"], hands: [["3-2", "7-3"], ["12-2"], ["12-4"]], deck: ["12-3", "9-3"], cap: [["1-2", "2-2"], [], []] });
+  E.play(s, "3-2"); E.flip(s); E.settle(s);
+  assert.equal(s.phase, "call");
+  E.call(s, true);
+  assert.deepEqual([s.turn, s.go, s.lastGo, s.phase], [1, [1, 0, 0], 0, "play"]);
+});
+test("three players: a steal takes one junk from each opponent", () => {
+  const s = deal3({ floor: ["5-3"], hands: [["1-3", "7-3"], ["12-2"], ["12-4"]], deck: ["12-3", "1-1"], cap: [[], ["6-3", "11-2"], ["6-4"]] });
+  E.play(s, "1-3"); E.flip(s);
+  assert.deepEqual(E.settle(s).stolen, ["6-3", "6-4"]);
+  assert.deepEqual(s.cap.slice(1), [["11-2"], []]);
+});
+test("three players: each loser pays by their own penalties", () => {
+  const ten = ["1-3", "1-4", "2-3", "2-4", "3-3", "3-4", "4-3", "4-4", "5-3", "5-4", "6-3", "6-4"]; // 3 points
+  const five = ["7-3", "7-4", "8-3", "8-4", "9-3"], six = five.concat("9-4");
+  const pays = (a, b, o) => E.settleUp(deal3(Object.assign({ cap: [ten, a, b] }, o)), 0).pays.map((q) => [q.p, q.total, q.by]);
+  assert.deepEqual(pays(five, six), [[1, 6, 1], [2, 3, 2]]);
+  assert.deepEqual(pays(five, six, { go: [1, 0, 0] }), [[1, 8, 1], [2, 4, 2]]);
+  // A beaten go-caller pays both shares, penalties included, but is not doubled.
+  assert.deepEqual(pays(five, six, { go: [0, 0, 1], lastGo: 2 }), [[1, 6, 2], [2, 3, 2]]);
+  assert.deepEqual(pays(five, six, { go: [0, 1, 1], lastGo: 1 }), [[1, 6, 1], [2, 3, 1]]);
+});
+test("three players: 3000 random hands keep all 48 cards, always end, and totals balance", () => {
+  let wins = 0, draws = 0;
+  for (let i = 0; i < 3000; i++) {
+    const s = E.deal(i % 3, 1, 3);
+    let guard = 0;
+    while (!s.over) {
+      E.auto(s);
+      assert.ok(++guard < 80);
+      const all = s.deck.concat(s.floor, ...s.hands, ...s.cap);
+      assert.equal(new Set(all).size, 48);
+      assert.equal(all.length, 48);
+    }
+    const n = E.nets(s);
+    assert.equal(n[0] + n[1] + n[2], 0);
+    if (s.over.winner < 0) draws++; else { wins++; assert.equal(n[s.over.winner], s.over.bill.total); assert.ok(s.over.bill.total > 0); }
+  }
+  assert.ok(wins > draws * 3, `${wins} wins, ${draws} draws`);
+});

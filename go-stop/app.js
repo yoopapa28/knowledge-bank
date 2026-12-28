@@ -4,7 +4,8 @@ const E = window.GS, { CARDS, SETS, IDS } = E;
 const $ = (q, r) => (r || document).querySelector(q);
 const $$ = (q, r) => [...(r || document).querySelectorAll(q)];
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
-const wait = (ms) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 250) : ms));
+let pace = 1; // the game can run the opponents faster
+const wait = (ms) => new Promise((r) => setTimeout(r, (calm ? Math.min(ms, 600) : ms) * pace));
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem("gostop." + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("gostop." + k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -21,12 +22,12 @@ const TYPES = {
   gwang: ["Brights", "광", "gwang"], yeol: ["Animals", "열끗", "yeolkkeut"], tti: ["Ribbons", "띠", "tti"], pi: ["Junk", "피", "pi"],
 };
 const EVENTS = {
-  jjok: ["쪽", "Jjok", "threw a card with no match, then flipped its partner. Both cards, plus one stolen junk."],
+  jjok: ["쪽", "Jjok", "threw a card with no match, then flipped its partner. That takes both."],
   ppeok: ["뻑", "Ppeok", "matched a card, but the flip was the same month. All three stay stuck on the floor."],
-  ttadak: ["따닥", "Ttadak", "played on a pair and flipped the fourth. All four cards, plus one stolen junk."],
-  stack: ["싹", "Took the stack", "had the fourth card for a stack of three. All four cards, plus one stolen junk."],
-  sweep: ["싹쓸이", "Ssakssuri", "cleared the floor. One stolen junk."],
-  bomb: ["폭탄", "Poktan, a bomb", "played three of a month at once. All four cards, one stolen junk, a doubled hand and two free flips."],
+  ttadak: ["따닥", "Ttadak", "played on a pair and flipped the fourth. That takes all four."],
+  stack: ["싹", "Took the stack", "had the fourth card for a stack of three. That takes all four."],
+  sweep: ["싹쓸이", "Ssakssuri", "cleared the floor."],
+  bomb: ["폭탄", "Poktan, a bomb", "played three of a month at once. That takes all four, doubles the hand and earns two free flips."],
 };
 const mon = (id) => MONTHS[CARDS[id].m - 1];
 const label = (id) => `${mon(id)[0]} ${CARDS[id].name}`;
@@ -38,7 +39,9 @@ const img = (id) => `<img src="cards/${id}.svg" alt="">`;
 const face = (id, cls) => `<span class="card ${cls || ""}" data-id="${id}" role="img" aria-label="${label(id)}">${img(id)}</span>`;
 const tap = (id, act, cls, more) => `<button type="button" class="card ${cls || ""}" data-id="${id}" data-act="${act}" aria-label="${label(id)}" ${more || ""}>${img(id)}</button>`;
 const back = () => `<span class="card">${img("back")}</span>`;
-const row = (ids, lap) => `<div class="row" style="--lap:${lap ?? -.3}">${ids.map((i) => face(i)).join("")}</div>`;
+/* Overlapping cards, each in a slot that can shrink. */
+const lap = (ids, fn) => ids.map((id) => `<i>${fn(id)}</i>`).join("");
+const row = (ids, over) => `<div class="row" style="--lap:${over ?? -.3}">${ids.map((i) => face(i)).join("")}</div>`;
 
 /* ---------- learn ---------- */
 $("#fan").innerHTML = ["1-1", "3-1", "8-1", "11-1", "12-1"].map((id, i) => tap(id, "show", "", `style="--r:${(i - 2) * 9}deg"`)).join("");
@@ -101,45 +104,68 @@ $("#scores").innerHTML = [
 
 $("#ladder").innerHTML = [["Stop", 7, "Your 7 points"], ["1 go", 8, "7 + 1"], ["2 go", 9, "7 + 2"], ["3 go", 20, "(7 + 3) × 2"], ["4 go", 44, "(7 + 4) × 4"]]
   .map((l) => `<div><b>${l[0]}</b><i style="width:${l[1] / 44 * 100}%">${l[1]}</i><small>${l[2]}</small></div>`).join("");
-$("#doubles").innerHTML = [
-  ["Pi-bak", "피박", "You scored with junk and the loser has 7 or fewer."],
-  ["Gwang-bak", "광박", "You scored with brights and the loser has none."],
-  ["Go-bak", "고박", "The loser said go earlier in the hand."],
-  ["Shake", "흔들기", "Holding three of a month, you showed them before playing one."],
-  ["Bomb", "폭탄", "You played three of a month at once onto the fourth."],
-  ["Seven animals", "멍박", "You took seven or more animal cards."],
-  ["Draw", "나가리", "Nobody finished the last hand, so this one counts double."],
-].map((d) => `<div><dt>${d[0]} <span lang="ko">${d[1]}</span></dt><dd>${d[2]}</dd></div>`).join("");
+/* What doubles the bill: each rule is a picture, and tapping one adds it to the bill. */
+const fanOf = (ids, step) => `<span class="fan3" style="--step:${step}">${lap(ids, (id) => `<span class="card">${img(id)}</span>`)}</span>`;
+const versus = (mine, a, theirs, b) => `<span class="vs"><span>${mine}<em>You: ${a}</em></span><span>${theirs}<em>Loser: ${b}</em></span></span>`;
+const callout = (ko) => `<span class="big callout" lang="ko">${ko}</span>`;
+const DOUBLES = [
+  ["The loser got caught", [
+    ["pi", "Pi-bak", "피박", versus(fanOf(["1-3", "2-3", "3-3", "4-3", "5-3", "6-3", "7-3", "8-3", "9-3", "10-3"], .24), "10 junk", fanOf(["1-4", "5-4", "9-4", "11-3"], .24), "only 4"), "You scored with junk, and they have 7 or fewer."],
+    ["gwang", "Gwang-bak", "광박", versus(fanOf(["1-1", "3-1", "8-1"], .5), "3 brights", `<span class="fan3 ghosts" style="--step:.5"><i></i><i></i><i></i></span>`, "none"), "You scored with brights, and they have none at all."],
+    ["go", "Go-bak", "고박", versus(callout("스톱"), "stopped, won", callout("고"), "had said go"), "They said go, then you won. With three players, they pay both losers’ shares instead."],
+  ]],
+  ["The hand was worth more", [
+    ["shake", "Shake", "흔들기", `<span class="shaking">${fanOf(["7-1", "7-3", "7-4"], .8)}</span><em>Three July cards, shown to everyone</em>`, "You held three of a month and showed them before playing one."],
+    ["bomb", "Bomb", "폭탄", `<span class="bombed"><span class="card">${img("11-1")}</span>${fanOf(["11-2", "11-3", "11-4"], .42)}</span><em>Three from your hand onto the fourth</em>`, "You slapped down three of a month at once and took all four."],
+    ["yeol", "Seven animals", "멍박", `${fanOf(["2-1", "4-1", "5-1", "6-1", "7-1", "10-1", "12-2"], .42)}<em>Seven or more in your pile</em>`, "You collected at least seven animal cards."],
+    ["draw", "Draw", "나가리", `<span class="vs"><span><span class="fan3 ghosts" style="--step:.5"><i></i></span><em>Last hand: no winner</em></span><span>${callout("× 2")}<em>This hand</em></span></span>`, "Nobody finished the last hand, so this one counts double."],
+  ]],
+];
+const doubled = new Set(["pi"]);
+$("#doubles").innerHTML = DOUBLES.map(([title, items]) => `<h4>${title}</h4><div class="dbls n${items.length}">${items.map(([k, name, ko, pic, text]) => `<button type="button" class="dbl" data-act="double" data-k="${k}"><span class="dpic">${pic}</span><span class="dname"><b>${name} <span lang="ko">${ko}</span></b><span class="big">× 2</span></span><span>${text}</span></button>`).join("")}</div>`).join("");
+function drawBill() {
+  $$(".dbl").forEach((b) => b.setAttribute("aria-pressed", doubled.has(b.dataset.k)));
+  const on = DOUBLES.flatMap((d) => d[1]).filter((d) => doubled.has(d[0]));
+  $("#billsum").innerHTML = `<span class="big">7</span><span class="terms"><span>points</span>${on.map((d) => `<span><b>× 2</b> ${d[1].toLowerCase()}</span>`).join("")}</span><span class="big">= ${7 * 2 ** on.length}</span>`;
+}
+
+drawBill();
 
 /* ---------- the table, shared by practice hands and the game ---------- */
-function groups(ids) {
-  const g = new Map();
-  for (const id of ids) { const m = CARDS[id].m; if (!g.has(m)) g.set(m, []); g.get(m).push(id); }
-  return [...g.values()];
-}
+/* Every month has its own place on the floor, six either side of the deck, so
+   cards never shuffle about and the empty places show what is missing. */
 function floorHTML(s, o) {
-  const opts = o.pick ? s.pend.options : [];
-  return `<div class="floor"><div class="deck" role="img" aria-label="Deck, ${s.deck.length} cards left">${back()}<span class="n">${o.hideCount ? "" : s.deck.length}</span></div>${groups(s.floor).map((g) =>
-    `<div class="stack ${g.some((id) => opts.includes(id)) ? "open" : ""}">${g.map((id) => opts.includes(id) ? tap(id, "pick", "hot") : face(id, o.hot && o.hot.includes(id) ? "hot" : "")).join("")}</div>`).join("")}</div>`;
+  const opts = o.pick ? s.pend.options : [], mv = o.sel && E.moves(s).find((m) => m.id === o.sel);
+  const onto = mv && !mv.bomb && !mv.shake ? CARDS[o.sel].m : 0; // the match itself can be tapped
+  const has = (k, id) => o[k] && o[k].includes(id) ? k + " " : "";
+  return `<div class="floor">${MONTHS.map((m, i) => {
+    const g = E.onFloor(s, i + 1);
+    if (!g.length) return onto === i + 1 ? `<button type="button" class="place drop" data-act="onto">Leave it here</button>` : `<div class="place" aria-hidden="true"><span>${m[0].slice(0, 3)}</span></div>`;
+    return `<div class="place full ${g.some((id) => opts.includes(id)) ? "open" : ""}">${lap(g, (id) => { const c = has("hold", id) + has("landed", id); return opts.includes(id) ? tap(id, "pick", c + "hot") : onto === i + 1 ? tap(id, "onto", c + "hot") : face(id, c + has("hot", id)); })}</div>`;
+  }).join("")}<div class="deck" role="img" aria-label="Deck, ${s.deck.length} cards left">${back()}<span class="n">${o.hideCount ? "" : s.deck.length}</span></div></div>`;
 }
+/* Two cards match: offer them side by side, large enough to tap on a phone. */
+const pickHTML = (s, lead) => `<p>${lead ? lead + " " : ""}<b>Two cards match.</b> Which one do you want?</p>${choiceHTML(s.pend.options, "pick")}`;
+const choiceHTML = (ids, act) => `<div class="choice">${ids.map((id) => `<button type="button" class="card" data-act="${act}" data-pk="${id}" aria-label="Take the ${label(id)}">${img(id)}</button>`).join("")}</div>`;
 function handHTML(s, o) {
   const mv = E.moves(Object.assign({}, s, { turn: 0 }));
-  return `<div class="hand ${s.hands[0].length > 5 ? "many" : ""}">${s.hands[0].map((id) => {
+  return `<div class="hand ${s.hands[0].length > 7 ? "many" : ""}" style="--n:${Math.max(s.hands[0].length, 5)}">${s.hands[0].map((id) => {
     const can = o.assist && mv.find((m) => m.id === id).hits > 0;
-    return tap(id, "hand", (can ? "can " : "") + (o.sel === id ? "sel hot" : ""), `aria-pressed="${o.sel === id}" ${o.lock ? "disabled" : ""}`);
+    return tap(id, "hand", (can ? "can " : "") + (o.sel === id ? "sel hot" : o.show && o.show.includes(id) ? "hot" : ""), `aria-pressed="${o.sel === id}" ${o.lock ? "disabled" : ""}`);
   }).join("")}</div>`;
 }
-function pileHTML(ids, hot) {
-  if (!ids.length) return `<div class="pile"><span class="none">Nothing taken yet</span></div>`;
+/* A pile is four groups in fixed places. With `goal`, labels count toward scoring. */
+const GOAL = { gwang: 3, yeol: 5, tti: 5, pi: 10 };
+function pileHTML(ids, hot, o) {
+  o = o || {};
   return `<div class="pile">${Object.keys(TYPES).map((t) => {
     const g = ids.filter((i) => CARDS[i].type === t).sort((a, b) => CARDS[a].m - CARDS[b].m);
-    if (!g.length) return "";
     const n = t === "pi" ? g.reduce((a, i) => a + CARDS[i].pi, 0) : g.length;
-    return `<div class="grp"><span>${TYPES[t][0]} ${n}</span><div>${g.map((i) => face(i, hot && hot.includes(i) ? "hot" : "")).join("")}</div></div>`;
+    return `<div class="grp ${o.goal && n >= GOAL[t] ? "met" : ""}"><span>${TYPES[t][0]} ${n}${o.goal && n < GOAL[t] ? `<em>/${GOAL[t]}</em>` : ""}</span><div>${lap(g, (i) => face(i, hot && hot.includes(i) ? "hot" : o.fresh && o.fresh.includes(i) ? "fresh" : ""))}</div></div>`;
   }).join("")}</div>`;
 }
-/* Redraw, then slide every card from where it was. New cards start at `from`. */
-function redraw(el, html, from) {
+/* Redraw, then slide every card from where it was. */
+function redraw(el, html, slow) {
   const was = {};
   $$("[data-id]", el).forEach((c) => { was[c.dataset.id] = c.getBoundingClientRect(); });
   const f = document.activeElement, key = f && el.contains(f) ? f.dataset.id || f.id : null;
@@ -147,39 +173,100 @@ function redraw(el, html, from) {
   if (key) { const t = $(`button[data-id="${key}"]`, el) || document.getElementById(key); if (t) t.focus({ preventScroll: true }); }
   if (calm) return;
   $$("[data-id]", el).forEach((c) => {
-    let a = was[c.dataset.id];
-    if (!a && from) { const src = $(from, el); if (src) a = src.getBoundingClientRect(); }
-    if (!a || !a.width) return;
+    const a = was[c.dataset.id];
+    if (!a || !a.width || c.classList.contains("hold")) return; // a held card arrives by slap()
     const b = c.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
     if (Math.abs(dx) + Math.abs(dy) < 3) return;
     c.style.zIndex = 6;
-    c.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width})` }, { transformOrigin: "0 0", transform: "none" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" })
+    c.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width})` }, { transformOrigin: "0 0", transform: "none" }], { duration: (slow ? 620 : 340) * pace, easing: slow ? "cubic-bezier(.45,0,.2,1)" : "cubic-bezier(.2,.8,.2,1)" })
       .finished.then(() => { c.style.zIndex = ""; }, () => {});
   });
 }
-/* ui: { draw(opts, from), pick() -> Promise<id>, live() -> still the current game } */
+/* The slap. A card is picked up, grows toward you, hangs for a beat, then comes
+   down hard on its match. With no match it is only set down. Face-down cards
+   turn over in the air. The real card waits, hidden, where the slap will land. */
+const BIG = 2.6, TILT = 5;
+const spot = (el) => { const r = el && el.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: el.offsetWidth } : null; };
+const within = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+async function slap(root, id, from, o) {
+  const card = () => $(`.floor [data-id="${id}"]`, root), to = spot(card());
+  if (!calm && from && to) {
+    const W = to.w * BIG, H = W * 168.2 / 103.2;
+    const up = { x: within(to.x, W / 2 + 10, innerWidth - W / 2 - 10), y: within(to.y - H * .1, H / 2 + 58, innerHeight - H / 2 - 10) };
+    const lift = 460 * pace, hang = (o.turn ? 620 : 380) * pace, drop = (o.hit ? 120 : 300) * pace, all = lift + hang + drop;
+    const f = document.createElement("div");
+    f.className = "fly"; f.style.cssText = `width:${W}px;margin:${-H / 2}px 0 0 ${-W / 2}px`;
+    f.innerHTML = `<div>${img(id)}${o.turn ? img("back") : ""}</div>`;
+    const pose = (p, scale, deg) => `translate(${p.x}px,${p.y}px) scale(${scale}) rotate(${deg}deg)`;
+    document.body.append(f);
+    const run = f.animate([
+      { transform: pose(from, from.w / W, 0), easing: "cubic-bezier(.2,.75,.3,1)" },
+      { transform: pose(up, 1, -4), offset: lift / all, easing: "ease-in-out" },
+      { transform: pose({ x: up.x, y: up.y - 14 }, 1.07, -7), offset: (lift + hang) / all, easing: o.hit ? "cubic-bezier(.7,0,1,.7)" : "ease-in-out" },
+      { transform: pose(to, 1 / BIG, o.hit ? TILT : 0) },
+    ], { duration: all, delay: o.delay || 0, fill: "both" });
+    if (o.turn) f.firstChild.animate([{ transform: "rotateY(180deg)" }, { transform: "rotateY(180deg)", offset: lift * .75 / all, easing: "ease-in-out" }, { transform: "rotateY(0deg)", offset: (lift + hang * .45) / all }, { transform: "rotateY(0deg)" }], { duration: all, delay: o.delay || 0, fill: "both" });
+    await Promise.race([run.finished.catch(() => {}), new Promise((done) => setTimeout(done, all + (o.delay || 0) + 400))]);
+    f.remove();
+  }
+  const c = card();
+  if (!c) return;
+  c.classList.remove("hold");
+  if (calm || !o.hit || !to) return;
+  const ring = document.createElement("div");
+  ring.className = "slam"; ring.style.cssText = `left:${to.x}px;top:${to.y}px;--w:${to.w}px`;
+  document.body.append(ring);
+  ring.animate([{ transform: "translate(-50%,-50%) scale(.7)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(2)", opacity: 0 }], { duration: 380, easing: "cubic-bezier(.1,.7,.3,1)" }).finished.then(() => ring.remove(), () => ring.remove());
+  c.closest(".floor").animate([{ transform: "none" }, { transform: "translate(-3px,5px)" }, { transform: "translate(2px,-3px)" }, { transform: "none" }], { duration: 190 });
+  $$("[data-id]", c.closest(".place")).forEach((x) => { if (x !== c) x.animate([{ transform: "scale(.9) rotate(-5deg)" }, { transform: "none" }], { duration: 260, easing: "ease-out" }); });
+}
+/* ui: { el, draw(opts, slow), pick() -> Promise<id>, live() -> still the current game } */
 async function runTurn(s, mv, ui) {
-  const me = s.turn === 0;
+  const p = s.turn, me = p === 0, el = ui.el;
+  const m = mv.id ? CARDS[mv.id].m : 0, met = m ? E.onFloor(s, m).length : 0;
+  const ids = !m ? [] : mv.bomb ? s.hands[p].filter((id) => CARDS[id].m === m) : [mv.id];
+  const from = ids.map((id) => spot($(me ? `.hand [data-id="${id}"]` : `.foe[data-p="${p}"] .backs i:last-child .card`, el)));
   E.play(s, mv.id, mv);
-  ui.draw({ pick: s.phase === "pick" && me, lock: true }, me ? null : ".backs");
+  if (s.phase === "pick" && !me) E.pick(s, E.choosePick(s));
+  else if (s.phase === "pick" && s.pend.options.includes(mv.to)) E.pick(s, mv.to);
+  const landed = met ? ids.slice() : [];
+  if (ids.length) {
+    ui.draw({ lock: true, hold: ids.slice(), landed });
+    await Promise.all(ids.map((id, i) => slap(el, id, from[i], { turn: !me, hit: met > 0, delay: i * 170 * pace })));
+    if (!ui.live()) return null;
+  }
   if (s.phase === "pick") {
-    if (me) E.pick(s, await ui.pick("play")); else { await wait(500); E.pick(s, E.choosePick(s)); }
+    ui.draw({ lock: true, pick: true, landed });
+    E.pick(s, await ui.pick("play"));
     if (!ui.live()) return null;
   }
-  await wait(mv.id ? 650 : 200);
+  ui.draw({ lock: true, landed });
+  await wait(ids.length ? 650 : 150);
   if (!ui.live()) return null;
-  const d = E.flip(s);
-  ui.draw({ pick: s.phase === "pickFlip" && me, lock: true, hot: [d] }, ".deck");
+  const top = spot($(".deck .card", el)), d = E.flip(s), hit = s.pend.dBefore > 0;
+  if (hit) landed.push(d);
+  if (s.phase === "pickFlip" && !me) E.pick(s, E.choosePick(s));
+  ui.draw({ lock: true, hold: [d], landed });
+  await slap(el, d, top, { turn: true, hit });
+  if (!ui.live()) return null;
   if (s.phase === "pickFlip") {
-    if (me) E.pick(s, await ui.pick("flip")); else { await wait(600); E.pick(s, E.choosePick(s)); }
+    ui.draw({ lock: true, pick: true, landed });
+    E.pick(s, await ui.pick("flip"));
     if (!ui.live()) return null;
   }
-  await wait(850);
+  ui.draw({ lock: true, landed });
+  await wait(650);
   if (!ui.live()) return null;
   const r = E.settle(s);
   r.flipped = d;
-  ui.draw({ lock: true });
-  return r;
+  if (r.take.length) { // ring what was won, then sweep it into the pile
+    r.take.forEach((id) => { const c = $(`.floor [data-id="${id}"]`, el); if (c) c.classList.add("won"); });
+    await wait(800);
+    if (!ui.live()) return null;
+  }
+  ui.draw({ lock: true, told: `${NAME[p]} ${r.take.length ? `took ${haul(r.take)}` : "took nothing"}.${r.stolen.length ? ` Stole ${r.stolen.length} junk.` : ""}` }, true);
+  await wait(r.take.length ? 1000 : 700);
+  return ui.live() ? r : null;
 }
 const say = (t) => { $("#live").textContent = t; };
 
@@ -264,33 +351,36 @@ function newHand(i) {
   drawHand();
 }
 const fits = (h, id) => h.ok.endsWith("*") ? id.startsWith(h.ok.slice(0, -1)) : h.ok === id;
-function drawHand(o, from) {
+function drawHand(o, slow) {
   const { s, h, i } = D;
   if (o) D.o = o;
   let msg = D.msg ? `<p>${D.msg}</p>` : `<p>${s.hands[0].length ? "Tap a card in your hand." : ""}</p>`;
-  if (D.state === "pick") msg = `<p><b>Two cards match.</b> Tap the one on the floor you want.</p>`;
+  if (D.state === "pick") msg = pickHTML(s);
   else if (D.state === "try" && D.sel) msg = playButtons(s, D.sel, D.msg);
   else if (D.state === "retry") msg = `<p>${D.msg}</p><button type="button" class="btn" id="nx" data-act="handagain">Try again</button>`;
   else if (D.state === "done") msg = `<p>${D.msg}</p><div class="acts2">${i + 1 < HANDS.length ? `<button type="button" class="btn" id="nx" data-act="hand-to" data-i="${i + 1}">Next: ${HANDS[i + 1].t.toLowerCase()}</button>` : `<a class="btn" id="nx" href="#practice-count">Next: count the pile</a>`}<button type="button" class="btn quiet" data-act="handagain">Replay</button></div>`;
   redraw(drillEl, `<div class="dh"><div><h2>${h.t}</h2><p>${h.goal}</p></div><div class="dots" role="group" aria-label="Practice hands">${HANDS.map((x, k) => `<button type="button" data-act="hand-to" data-i="${k}" class="${prog.done.includes(k) ? "done" : ""}" ${k === i ? "aria-current=\"step\"" : ""} aria-label="${k + 1}. ${x.t}${prog.done.includes(k) ? ", done" : ""}">${k + 1}</button>`).join("")}</div></div>
-  <div class="board table">${floorHTML(s, Object.assign({ hideCount: true, hot: hotFor(s, D.sel) }, D.o))}<div class="say">${msg}</div>${handHTML(s, { sel: D.sel, lock: D.state !== "try", assist: false })}<div class="seat"><div class="who"><b>Your pile</b></div>${pileHTML(s.cap[0])}</div></div>`, from);
+  <div class="board table">${floorHTML(s, Object.assign({ hideCount: true, hot: hotFor(s, D.sel) }, D.o))}<div class="say">${msg}</div>${handHTML(s, { sel: D.sel, lock: D.state !== "try", assist: false })}<div class="seat"><div class="who"><b>Your pile</b></div>${pileHTML(s.cap[0])}</div></div>`, slow);
 }
 const hotFor = (s, sel) => sel ? E.onFloor(s, CARDS[sel].m) : [];
 /* What tapping a hand card offers: said in words, then the way(s) to play it. */
-function playButtons(s, id, lead) {
-  const mv = E.moves(Object.assign({}, s, { turn: 0 })).find((m) => m.id === id), hits = E.onFloor(s, CARDS[id].m);
-  const what = !hits.length ? "Matches nothing here, so it will stay on the floor." : hits.length === 1 ? `Matches the ${label(hits[0])}.` : hits.length === 2 ? "Matches two cards. You will choose one." : "Takes the whole stack of three.";
-  return `<p>${lead ? lead + " " : ""}<b>${label(id)}.</b> ${what}</p><div class="acts2">${mv.bomb ? `<button type="button" class="btn" data-act="go-play" data-how="bomb">Bomb with all three</button>` : ""}${mv.shake ? `<button type="button" class="btn" data-act="go-play" data-how="shake">Shake and play</button>` : ""}<button type="button" class="btn ${mv.bomb || mv.shake ? "quiet" : ""}" data-act="go-play" data-how="">Play this card</button></div>`;
+function playButtons(s, id, lead, direct) {
+  const mv = E.moves(Object.assign({}, s, { turn: 0 })).find((m) => m.id === id), hits = E.onFloor(s, CARDS[id].m), two = direct && hits.length === 2;
+  const what = !hits.length ? "Matches nothing here, so it will stay on the floor." : hits.length === 1 ? `Matches the ${label(hits[0])}.` : hits.length === 2 ? (two ? "Matches two cards. Which one do you want?" : "Matches two cards. You will choose one.") : "Takes the whole stack of three.";
+  const btn = (how, text, quiet) => `<button type="button" class="btn ${quiet ? "quiet" : ""}" data-act="go-play" data-how="${how}">${text}</button>`;
+  return `<p>${lead && !direct ? lead + " " : ""}<b>${label(id)}.</b> ${lead && direct ? lead : what}</p>${two ? choiceHTML(hits, "onto") : `<div class="acts2">${mv.bomb ? btn("bomb", "Bomb with all three") : ""}${mv.shake ? btn("shake", "Shake and play") : ""}${btn("", "Play this card", mv.bomb || mv.shake)}</div>`}`;
 }
 async function playHand(how) {
   const { h, s, sel, token } = D;
+  pace = 1;
   if (!fits(h, sel)) { D.msg = h.no; D.sel = null; say(h.no); return drawHand(); }
   if (h.special && how !== h.special) { D.msg = h.noSpecial; say(h.noSpecial); return drawHand(); }
   D.state = "busy"; D.sel = null; D.msg = "";
   let took = null;
   const ui = {
     live: () => D.token === token && drill === "hands",
-    draw: (o, from) => { D.state = o.pick ? "pick" : "busy"; drawHand(o, from); },
+    el: drillEl,
+    draw: (o, slow) => { D.state = o.pick ? "pick" : "busy"; drawHand(o, slow); },
     pick: () => new Promise((r) => { D.pick = (id) => { took = took || id; r(id); }; }),
   };
   const r = await runTurn(s, { id: sel, [how || "plain"]: true }, ui);
@@ -349,117 +439,202 @@ function drawCall() {
   if (ans) { $("#nx").focus({ preventScroll: true }); say(verdict(r)); }
 }
 
-/* ---------- the full game ---------- */
+/* ---------- the full game: you against one opponent, or two ---------- */
 const gameEl = $("#game");
-let G = store.get("game", null);
-if (!G || !G.s || !["play", "call", "over"].includes(G.s.phase)) G = null; // only settled positions can be resumed
-let U = { o: {}, sel: null, hint: null, busy: false, token: {}, shout: null, odds: null, pickMsg: "" };
-const saveGame = () => store.set("game", G);
-function newRound(first, carry) {
-  let s = E.deal(first, carry);
-  while (!G && s.over) s = E.deal(first, carry); // never open a first game on an instant win
-  G = { s, net: G ? G.net : 0, hands: G ? G.hands : 0, log: [], assist: G ? G.assist : true, paid: false };
-  U = { o: {}, sel: null, hint: null, busy: false, token: {}, shout: null, odds: null };
+const WHO = [["나", "You"], ["할머니", "Halmoni"], ["삼촌", "Samchon"]];
+const NAME = WHO.map((w) => w[1]);
+const freshU = () => ({ o: {}, sel: null, hint: null, busy: false, token: {}, shout: null, odds: null, show: null });
+let G = null, U = freshU(), logOpen = false;
+const slot = (n) => n === 3 ? "game3" : "game"; // each table keeps its own hand and totals
+const saveGame = () => store.set(slot(G.s.hands.length), G);
+function loadGame(n) {
+  const g = store.get(slot(n), null);
+  if (!g || !g.s || g.s.hands.length !== n || !["play", "call", "over"].includes(g.s.phase)) return null; // only settled positions can be resumed
+  if (!g.tot) g.tot = [g.net || 0, -(g.net || 0)]; // saved by the first version
+  g.last = g.last || []; g.fresh = g.fresh || [];
+  if (g.s.over && g.s.over.winner >= 0 && !g.s.over.bill.pays) g.s.over.bill = E.settleUp(g.s, g.s.over.winner);
+  return g;
+}
+const toTop = () => scrollTo({ top: 0, behavior: "instant" });
+function openTable(n) {
+  toTop();
+  store.set("seats", n);
+  G = loadGame(n); U = freshU();
+  if (!G) return newRound(0, 1, n);
+  drawGame(); nextMove();
+}
+function newRound(first, carry, n) {
+  toTop();
+  let s = E.deal(first, carry, n);
+  while (!G && s.over) s = E.deal(first, carry, n); // never open a first game on an instant win
+  G = { s, tot: G ? G.tot : Array(n).fill(0), hands: G ? G.hands : 0, log: [], last: [], fresh: [], assist: G ? G.assist : true, fast: G ? G.fast : false, paid: false };
+  U = freshU();
   settleRound(); saveGame(); drawGame(); nextMove();
 }
 function settleRound() {
   if (!G.s.over || G.paid) return;
   G.paid = true; G.hands++;
-  if (G.s.over.winner >= 0) G.net += (G.s.over.winner ? -1 : 1) * G.s.over.bill.total;
+  E.nets(G.s).forEach((x, p) => { G.tot[p] += x; });
 }
-const NAME = ["You", "The computer"];
+/* "January crane and 3 junk": name what matters, count the rest. */
+function haul(ids) {
+  const plain = ids.filter((i) => CARDS[i].pi === 1), rest = ids.filter((i) => CARDS[i].pi !== 1).map(label);
+  return list(plain.length ? rest.concat(`${plain.length} junk`) : rest);
+}
+const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+
+/* Choosing the table: each option is a picture of the seats. */
+function drawSetup() {
+  toTop();
+  G = null; U = freshU();
+  const fan = (n, cls, name) => `<div class="fan2 ${cls}"><span>${name}</span><div>${Array.from({ length: n }, back).join("")}</div></div>`;
+  const mine = (ids) => `<div class="fan2 me"><div>${ids.map((id) => `<span class="card">${img(id)}</span>`).join("")}</div><span>You</span></div>`;
+  const opt = (n, title, ko, text) => {
+    const g = loadGame(n);
+    return `<button type="button" class="tbl" data-act="seats" data-n="${n}"><span class="pic">${n === 2 ? fan(5, "top", "Halmoni") : fan(4, "left", "Samchon") + fan(4, "right", "Halmoni")}<span class="deck">${back()}</span>${mine(n === 2 ? ["1-1", "2-2", "6-1", "8-1", "10-1"] : ["3-1", "4-1", "9-2", "12-1"])}</span><h3>${title} <span lang="ko">${ko}</span></h3><p>${text}</p><span class="btn">${g ? "Continue" : "Deal"}</span>${g ? `<small>${g.hands ? `You are at ${signed(g.tot[0])} after ${plural(g.hands, "hand")}` : "First hand in progress"}</small>` : ""}</button>`;
+  };
+  gameEl.className = "";
+  gameEl.innerHTML = `<div class="setup wrap"><h2>Who’s at the table?</h2><div class="tables">${opt(2, "One on one", "맞고", "You and Halmoni. Ten cards each, and you can call go or stop at 7 points.")}${opt(3, "Three players", "고스톱", "You, Halmoni and Samchon. Seven cards each, and you can call at 3 points, so hands are quick.")}</div></div>`;
+}
+
+/* The sets as pictures: who holds what, and what can still be finished. */
 function setsHTML(s) {
-  return Object.values(SETS).map((x) => {
-    const me = x.ids.filter((i) => s.cap[0].includes(i)).length, op = x.ids.filter((i) => s.cap[1].includes(i)).length;
-    const dead = me && op;
-    return `<div class="${dead ? "out" : ""}"><span>${x.name} <span lang="ko">${x.ko}</span></span><span>${dead ? "split" : me ? `you ${me} of 3` : op ? `computer ${op} of 3` : "open"}</span></div>`;
+  const holder = (id) => s.cap.findIndex((c) => c.includes(id));
+  const mini = (id) => { const h = holder(id); return `<i class="${h < 0 ? "free" : h ? "" : "mine"}"><span class="card">${img(id)}</span></i>`; };
+  const line = (key, name, ko, ids, text, dead) => `<button type="button" class="set ${dead ? "dead" : ""}" data-act="set" data-k="${key}" aria-pressed="${U.show === key}"><span><b>${name}</b> <span lang="ko">${ko}</span><small>${text}</small></span><span class="minis">${ids.map(mini).join("")}</span></button>`;
+  const brights = IDS.filter((i) => CARDS[i].type === "gwang");
+  const held = (ids) => s.cap.map((c, p) => [p, ids.filter((i) => c.includes(i)).length]).filter((x) => x[1]);
+  const b = held(brights);
+  return line("gwang", "Brights", "광", brights, b.length ? b.map((x) => `${NAME[x[0]]} ${x[1]}`).join(", ") : "Three or more") + Object.entries(SETS).map(([k, x]) => {
+    const h = held(x.ids), one = h.length === 1;
+    return line(k, x.name, x.ko, x.ids, !h.length ? `${x.pts} points` : !one ? "Blocked" : h[0][1] === 3 ? `${NAME[h[0][0]]} +${x.pts}` : `${NAME[h[0][0]]} ${h[0][1]} of 3`, h.length > 1);
   }).join("");
 }
+const setCards = (k) => k === "gwang" ? IDS.filter((i) => CARDS[i].type === "gwang") : SETS[k].ids;
+
+/* One strip under the table does all the talking, so nothing covers the cards. */
 function askHTML(s) {
-  if (s.phase === "over") return "";
-  if (U.o.pick) return `<p><b>Two cards match ${U.pickWhat === "flip" ? "the flipped card" : "yours"}.</b> Tap the one you want.</p>`;
-  if (s.phase === "call" && s.turn === 0 && !U.busy) {
-    const now = E.settleUp(s, 0).total;
-    return `<p><b>You have ${E.score(s.cap[0]).total} points.</b> Stop now and collect ${now}, or go for more with ${plural(E.left(s, 0), "turn")} left?</p><div class="acts2"><button type="button" class="btn" data-act="call" data-go="1">Go</button><button type="button" class="btn" data-act="call" data-go="">Stop, take ${now}</button><button type="button" class="btn quiet" data-act="odds">Simulate it</button></div>${U.odds ? oddsHTML(U.odds) : ""}`;
+  const three = s.hands.length > 2;
+  if (U.shout) return `<div class="voice"><span class="big" lang="ko">${U.shout[0]}</span><p><b>${U.shout[1]}.</b> ${U.shout[2]}</p></div>`;
+  if (U.o.pick) return pickHTML(s, U.pickWhat === "flip" ? `You flipped the ${label(s.pend.d)}.` : "");
+  if (U.busy || s.turn !== 0) {
+    const q = s.pend, who = NAME[s.turn];
+    if (U.o.told) return `<p>${U.o.told}</p>`;
+    return `<p>${q && q.d && U.o.hold ? `${who} ${s.turn ? "flips" : "flip"} the top card.` : q && q.d ? `${who} flipped the <b>${label(q.d)}</b>.` : q && q.played.length ? `${who} played the <b>${label(q.played[0])}</b>.` : s.turn ? `${U.told ? U.told + " " : ""}${who} is choosing.` : ""}</p>`;
   }
-  if (s.turn !== 0 || U.busy) return `<p>${s.turn ? "The computer is playing." : ""}</p>`;
+  if (s.phase === "call") {
+    const bill = E.settleUp(s, 0), t = E.left(s, 0);
+    return `${U.odds ? oddsHTML(U.odds) : `<p><b>You have ${plural(E.score(s.cap[0]).total, "point")}.</b> ${three ? "If someone else wins after you say go, you pay for both players." : "If you say go and lose, you pay double."}</p>`}
+    <div class="acts2"><button type="button" class="btn call" data-act="call" data-go="1"><span class="big" lang="ko">고</span><span>Go<small>${plural(t, "more turn")}</small></span></button><button type="button" class="btn call" data-act="call" data-go=""><span class="big" lang="ko">스톱</span><span>Stop<small>collect ${bill.total}</small></span></button>${U.odds ? "" : `<button type="button" class="btn quiet" data-act="odds">Show the odds</button>`}</div>`;
+  }
   const free = s.free[0] ? `<button type="button" class="btn quiet" data-act="freeflip">Flip without playing (${s.free[0]} left)</button>` : "";
   const hint = `<button type="button" class="btn quiet" id="hintb" data-act="hint">Hint</button>`;
-  if (U.hint) return (U.sel ? playButtons(s, U.sel, "") : "") + `<p>${U.hint}</p>` + (U.sel ? "" : free);
-  if (U.sel) return playButtons(s, U.sel, "") + hint;
+  if (U.sel) return playButtons(s, U.sel, U.hint, true) + (U.hint ? "" : hint);
+  if (U.hint) return `<p>${U.hint}</p>${free}`;
   const any = E.moves(s).some((m) => m.hits);
-  return `<p><b>Your turn.</b> ${!s.hands[0].length ? "You are out of cards, so flip one." : any ? (G.assist ? "Cards with a pink bar match something on the floor." : "Choose a card to play.") : "Nothing matches, so choose a card to give up."}</p>${s.hands[0].length ? hint : ""}${free}`;
+  return `<p><b>Your turn.</b> ${!s.hands[0].length ? "You are out of cards, so flip one." : any ? (G.assist ? "Cards with a pink bar match the floor." : "Choose a card to play.") : "Nothing matches, so choose a card to give up."}</p>${s.hands[0].length ? hint : ""}${free}`;
 }
 function endHTML(s) {
-  const o = s.over;
-  if (o.winner < 0) return `<div class="end"><h3>A draw, <span lang="ko">나가리</span> nagari</h3><p>The cards ran out before anyone finished. The next hand counts ${s.carry * 2 > 2 ? s.carry * 2 + " times" : "double"}.</p><button type="button" class="btn" id="nx" data-act="round">Deal the next hand</button></div>`;
-  const b = o.bill;
-  const li = [...(s.chongtong ? [["Four of a month in the opening hand, chongtong", b.base]] : b.lines.map((l) => [l.name, l.pts])), ...b.steps.map((x) => [x.name, "+" + x.add]), ...b.mult.map((m) => [m.name, "× " + m.x])];
-  return `<div class="end"><h3>${o.winner ? "The computer wins" : "You win"} ${plural(b.total, "point")}</h3><ul class="bill">${li.map((x) => `<li><span>${x[0]}</span><b>${x[1]}</b></li>`).join("")}</ul><button type="button" class="btn" id="nx" data-act="round">Deal the next hand</button></div>`;
+  const o = s.over, next = `<button type="button" class="btn" id="nx" data-act="round">Deal the next hand</button>`;
+  if (o.winner < 0) return `<div class="end"><h3>A draw, <span lang="ko">나가리</span> nagari</h3><p>The cards ran out before anyone finished. The next hand counts ${s.carry * 2 > 2 ? s.carry * 2 + " times" : "double"}.</p>${next}</div>`;
+  const b = o.bill, w = o.winner, minis = (ids) => `<span class="minis">${ids.map((id) => `<i><span class="card">${img(id)}</span></i>`).join("")}</span>`;
+  const li = (name, val, pic) => `<li><span>${name}</span>${pic || ""}<b>${val}</b></li>`;
+  const scored = s.chongtong ? li("Four of a month in the opening hand, chongtong", b.base) : b.lines.map((l) => li(l.name, l.pts, minis(l.cards))).join("");
+  const why = (q) => q.mult.map((m) => m.key === "pi" ? `only ${m.n} junk, × 2` : m.key === "gwang" ? "no brights, × 2" : "had said go, × 2");
+  const pays = b.pays.map((q) => {
+    const notes = why(q), own = q.by === q.p;
+    if (!own) notes.unshift(`${NAME[q.by]} had said go`);
+    return li(`${own ? `${NAME[q.p]} ${q.p ? "pays" : "pay"}` : `${NAME[q.by]} also ${q.by ? "pays" : "pay"} ${q.p ? NAME[q.p] + "’s" : "your"} share`}${notes.length ? `<small>${notes.join(", ")}</small>` : ""}`, q.total);
+  }).join("");
+  return `<div class="end"><h3>${NAME[w]} ${w ? "wins" : "win"} ${plural(b.total, "point")}</h3><div class="bills"><div><h4>Scored</h4><ul class="bill">${scored}${b.steps.map((x) => li(x.name, "+" + x.add)).join("")}${b.mult.map((m) => li(m.name, "× " + m.x)).join("")}</ul></div><div><h4>Paid</h4><ul class="bill">${pays}</ul></div></div>${next}</div>`;
 }
+/* The hand is over once its last turn has been told: until then, stay at the table. */
+const ended = () => G.s.over && !U.busy;
 function seatHTML(s, p) {
-  const sc = E.score(s.cap[p]).total;
-  return `<div class="seat"><div class="who"><b>${p ? "Computer" : "You"}</b><span class="big">${sc}</span> ${sc === 1 ? "point" : "points"}<small>${[s.go[p] ? `${s.go[p]} go` : "", s.shake[p] ? `doubled ×${2 ** s.shake[p]}` : ""].filter(Boolean).join(", ")}</small></div>${pileHTML(s.cap[p])}${p ? `<div class="backs" role="img" aria-label="Computer holds ${s.hands[1].length} cards">${s.hands[1].map(back).join("")}</div>` : ""}</div>`;
+  const sc = E.score(s.cap[p]).total, at = E.rules(s).call, now = !ended() && (U.actor ?? s.turn) === p, held = s.hands[p].length;
+  const notes = [s.go[p] ? `${s.go[p]} go` : "", s.shake[p] ? `×${2 ** s.shake[p]}` : ""].filter(Boolean).join(", ");
+  const pips = `<span class="pips" aria-hidden="true">${Array.from({ length: at }, (_, i) => `<i class="${i < sc ? "on" : ""}"></i>`).join("")}</span>`;
+  return `<div class="seat ${p ? "foe" : "you"} ${now ? "now" : ""}" data-p="${p}" role="group" aria-label="${NAME[p]}: ${plural(sc, "point")}, can call at ${at}${p ? `, holds ${plural(held, "card")}` : ""}">
+  <div class="who"><b><span lang="ko">${WHO[p][0]}</span> ${WHO[p][1]}</b><span class="pts"><span class="big">${sc}</span><span>${pips}${notes ? `<small>${notes}</small>` : ""}</span></span></div>${pileHTML(s.cap[p], U.show ? setCards(U.show) : null, { goal: true, fresh: G.fresh[p] })}
+  ${p ? `<div class="backs">${s.hands[p].map((id) => ended() ? `<i><span class="card">${img(id)}</span></i>` : `<i>${back()}</i>`).join("")}</div><p class="did">${G.last[p] || ""}</p>` : ""}</div>`;
 }
-function drawGame(o, from) {
-  const s = G.s; if (o) U.o = o;
-  const my = s.phase === "play" && s.turn === 0 && !U.busy;
-  redraw(gameEl, `<div class="felt">${seatHTML(s, 1)}<div class="mid">${s.over ? endHTML(s) : floorHTML(s, Object.assign({ hot: hotFor(s, U.sel) }, U.o))}${U.shout ? `<div class="shout"><span class="big" lang="ko">${U.shout[0]}</span><b>${U.shout[1]}</b><br>${U.shout[2]}</div>` : ""}</div>${seatHTML(s, 0)}<div class="ask">${askHTML(s)}</div>${handHTML(s, { sel: U.sel, lock: !my, assist: G.assist && my })}</div>
-  <aside class="side" aria-label="Game information"><div><h3>Running total</h3><p><span class="big" style="font-size:34px;line-height:1.1">${G.net > 0 ? "+" : G.net < 0 ? "−" : ""}${Math.abs(G.net)}</span> after ${plural(G.hands, "hand")}${s.carry > 1 ? `. This hand counts ×${s.carry}` : ""}</p></div><div><h3>Sets in play</h3><div class="sets">${setsHTML(s)}</div></div><label><input type="checkbox" id="assist" ${G.assist ? "checked" : ""}> Mark cards that match</label><div><h3>What happened</h3><ol class="log" reversed>${G.log.slice(0, 8).map((l) => `<li>${l}</li>`).join("") || "<li>The first card has not been played.</li>"}</ol></div><p><button type="button" class="btn quiet" data-act="restart">Start over</button></p></aside>`, from);
-  if (s.over && !U.focused) { U.focused = true; $("#nx").focus({ preventScroll: true }); }
+function drawGame(o, slow) {
+  const s = G.s, n = s.hands.length, done = ended(); if (o) U.o = o;
+  const my = s.phase === "play" && s.turn === 0 && !U.busy, show = U.show ? setCards(U.show) : [];
+  gameEl.className = `game p${n} ${done ? "done" : ""}`;
+  redraw(gameEl, `<div class="felt"><div class="foes">${n > 2 ? seatHTML(s, 2) : ""}${seatHTML(s, 1)}</div>${done ? endHTML(s) : `<div class="mid">${floorHTML(s, Object.assign({ hot: hotFor(s, U.sel).concat(show), sel: my ? U.sel : null }, U.o))}${U.shout ? `<span class="flash" lang="ko" aria-hidden="true">${U.shout[0]}</span>` : ""}</div>`}${seatHTML(s, 0)}${done ? "" : `<div class="ask">${askHTML(s)}</div>${handHTML(s, { sel: U.sel, lock: !my, assist: G.assist && my, show })}`}</div>
+  <aside class="side" aria-label="Game information"><div><h3>Sets</h3><div class="sets">${setsHTML(s)}</div></div>
+  <div><h3>Totals</h3><ul class="tot">${G.tot.map((t, p) => `<li><span>${NAME[p]}</span><b>${signed(t)}</b></li>`).join("")}</ul><p class="dimt">${G.hands ? `After ${plural(G.hands, "hand")}` : "First hand"}${s.carry > 1 ? `. This one counts ×${s.carry}` : ""}</p></div>
+  <div class="opts2"><label><input type="checkbox" id="assist" ${G.assist ? "checked" : ""}> Mark cards that match</label><label><input type="checkbox" id="fast" ${G.fast ? "checked" : ""}> Faster turns</label></div>
+  <details id="log" ${logOpen ? "open" : ""}><summary>What happened</summary><ol class="log" reversed>${G.log.slice(0, 12).map((l) => `<li>${l}</li>`).join("") || "<li>The first card has not been played.</li>"}</ol></details>
+  <div class="acts2"><button type="button" class="btn quiet" data-act="setup">Change players</button><button type="button" class="btn quiet" data-act="restart">Start over</button></div></aside>`, slow);
+  if (done && !U.focused) { U.focused = true; $("#nx").focus({ preventScroll: true }); }
 }
 function why(s, mv) {
   if (mv.flip) return "Use a free flip. Nothing you hold is worth playing yet, so keep your cards.";
   const f = E.onFloor(s, CARDS[mv.id].m);
-  if (mv.bomb) return `Bomb your three ${mon(mv.id)[0]} cards: you take all four, steal a junk and double the hand.`;
+  if (mv.bomb) return `Bomb your three ${mon(mv.id)[0]} cards: you take all four, steal junk and double the hand.`;
   if (!f.length) return `Nothing you hold matches. The ${label(mv.id)} is the least useful card to give away${mv.shake ? ", and you can shake first to double the hand" : ""}.`;
   const best = f.length === 2 ? [f.slice().sort((a, b) => E.value(s, 0, b) - E.value(s, 0, a))[0]] : f, got = best.concat(mv.id);
-  const out = [`Play the ${label(mv.id)} to take the ${list(best.map(label))}.`];
+  const out = [`Take the ${list(best.map(label))}.`];
   for (const k in SETS) {
     const ids = SETS[k].ids, n = ids.filter((i) => got.includes(i)).length;
     if (!n) continue;
-    const mine = ids.filter((i) => s.cap[0].includes(i)).length + n, theirs = ids.filter((i) => s.cap[1].includes(i)).length;
+    const have = (p) => ids.filter((i) => s.cap[p].includes(i)).length, mine = have(0) + n, rival = E.foes(s, 0).find((p) => have(p) === 2);
     if (mine === 3) out.push(`That completes ${SETS[k].name} for ${SETS[k].pts} points.`);
-    else if (theirs === 2) out.push(`That stops the computer’s ${SETS[k].name}.`);
-    else if (!theirs) out.push(`That makes ${mine} of 3 for ${SETS[k].name}.`);
+    else if (rival) out.push(`That stops ${NAME[rival]}’s ${SETS[k].name}.`);
+    else if (!E.foes(s, 0).some(have)) out.push(`That makes ${mine} of 3 for ${SETS[k].name}.`);
   }
   if (got.some((i) => CARDS[i].type === "gwang")) out.push("Brights are scarce, so take one when you can.");
   if (out.length === 1 && got.some((i) => CARDS[i].pi === 2)) out.push("Double junk counts as two toward your ten.");
   return out.join(" ");
 }
 async function takeTurn(mv) {
-  const token = U.token, s = G.s, p = s.turn;
-  U.busy = true; U.sel = null; U.hint = null; U.shout = null; U.odds = null;
+  const token = U.token, s = G.s, p = s.turn, three = s.hands.length > 2;
+  Object.assign(U, { busy: true, actor: p, sel: null, hint: null, shout: null, odds: null, show: null });
+  G.fresh[p] = []; pace = G.fast ? .45 : 1;
   const live = () => U.token === token;
-  const ui = { live, draw: (o, from) => drawGame(o, from), pick: (what) => new Promise((r) => { U.pickWhat = what; drawGame(); U.pick = r; }) };
-  if (mv.shake) { U.shout = ["흔들기", "Heundeulgi, a shake", `${NAME[p]} showed three ${mon(mv.id)[0]} cards. The hand doubles if ${p ? "it wins" : "you win"}.`]; }
+  const ui = { el: gameEl, live, draw: drawGame, pick: (what) => new Promise((r) => { U.pickWhat = what; drawGame(); U.pick = r; }) };
+  if (mv.shake) {
+    U.shout = ["흔들기", "Heundeulgi, a shake", `${NAME[p]} showed three ${mon(mv.id)[0]} cards. The hand doubles if ${p ? NAME[p] + " wins" : "you win"}.`];
+    drawGame({ lock: true }); await wait(2600); if (!live()) return; U.shout = null;
+  }
   const r = await runTurn(s, mv, ui);
   if (!r) return;
-  const act = mv.id ? `${NAME[p]} played ${label(mv.id)}` : `${NAME[p]} used a free flip`;
-  let line = `${act}, flipped ${label(r.flipped)}${r.take.length ? ` and took ${plural(r.take.length, "card")}` : " and took nothing"}.`;
-  if (r.stolen.length) line += ` Stole ${r.stolen.length} junk.`;
+  const got = r.take.length ? `took ${plural(r.take.length, "card")}` : "took nothing", stole = r.stolen.length ? ` Stole ${r.stolen.length} junk.` : "";
+  const line = `${NAME[p]} ${mv.id ? `played ${label(mv.id)}` : "used a free flip"}, flipped ${label(r.flipped)} and ${got}.${stole}`;
   G.log.unshift(line); say(line);
-  U.o = {}; U.shout = null;
-  for (const e of r.events) {
-    const x = EVENTS[e];
-    U.shout = [x[0], x[1], `${NAME[p]} ${x[2]}`]; say(`${x[1]}. ${NAME[p]} ${x[2]}`);
-    drawGame(); await wait(p ? 2300 : 2600);
+  U.told = U.o.told;
+  G.last[p] = r.take.length ? `Took ${haul(r.take)}.${stole}` : `Played ${mv.id ? label(mv.id) : "a free flip"}, took nothing.`;
+  G.fresh[p] = r.take.concat(r.stolen);
+  U.o = {};
+  for (const [i, e] of r.events.entries()) {
+    const x = EVENTS[e], loot = stole && i === r.events.length - 1 ? ` ${NAME[p]} stole ${r.stolen.length} junk${three && r.stolen.length > 1 ? " from the others" : ""}.` : "";
+    U.shout = [x[0], x[1], `${NAME[p]} ${x[2]}${loot}`]; say(`${x[1]}. ${U.shout[2]}`);
+    drawGame(); await wait(3000);
     if (!live()) return;
   }
-  U.shout = null; U.busy = false;
+  U.shout = null; U.busy = false; U.actor = null;
   settleRound(); saveGame(); drawGame(); nextMove();
 }
 async function nextMove() {
-  const s = G.s, token = U.token;
-  if (s.over || s.turn === 0 || U.busy || document.body.dataset.view !== "play") return;
+  if (!G) return;
+  const s = G.s, token = U.token, p = s.turn;
+  if (s.over || p === 0 || U.busy || document.body.dataset.view !== "play") return;
+  pace = G.fast ? .45 : 1;
   U.busy = true; drawGame(); await wait(700);
   if (U.token !== token) return;
   U.busy = false;
   if (s.phase === "call") {
-    const go = E.wantsGo(s), pts = E.score(s.cap[1]).total;
+    const go = E.wantsGo(s), pts = E.score(s.cap[p]).total;
     E.call(s, go);
-    G.log.unshift(`The computer ${go ? "said go" : "stopped"} at ${pts} points.`);
-    if (go) { U.shout = ["고", "Go", `The computer has ${pts} points and is playing on. If you reach 7 and stop, you win double.`]; say(U.shout[2]); U.busy = true; drawGame(); await wait(2600); if (U.token !== token) return; U.shout = null; U.busy = false; }
+    G.log.unshift(`${NAME[p]} ${go ? "said go" : "stopped"} at ${plural(pts, "point")}.`);
+    if (go) {
+      U.shout = ["고", "Go", `${NAME[p]} has ${plural(pts, "point")} and plays on. ${s.hands.length > 2 ? `If someone else wins now, ${NAME[p]} pays for both losers.` : "If you reach 7 and stop, you win double."}`];
+      say(U.shout[2]); U.busy = true; U.actor = p; drawGame(); await wait(3000);
+      if (U.token !== token) return;
+      U.shout = null; U.busy = false; U.actor = null;
+    }
     settleRound(); saveGame(); drawGame(); return nextMove();
   }
   takeTurn(E.choose(s));
@@ -482,23 +657,40 @@ document.addEventListener("click", (ev) => {
   else if (a === "callans") { D.r = E.simulateCall(D.s, 400); D.ans = b.dataset.go ? "go" : "stop"; drawCall(); }
   else if (a === "callnext") newCall();
   else if (a === "hand") {
-    if (b.closest("#game")) { if (U.sel === id) { const mv = E.moves(G.s).find((m) => m.id === id); if (!mv.bomb && !mv.shake) return takeTurn({ id }); } if (U.sel !== id) U.hint = null; U.sel = id; drawGame(); }
+    if (b.closest("#game")) { if (U.sel === id) { const mv = E.moves(G.s).find((m) => m.id === id); if (!mv.bomb && !mv.shake && mv.hits !== 2) return takeTurn({ id }); } if (U.sel !== id) U.hint = null; U.sel = id; U.show = null; drawGame(); }
     else { D.sel = id; D.msg = ""; drawHand(); }
   } else if (a === "go-play") {
     const how = b.dataset.how;
     if (b.closest("#game")) takeTurn({ id: U.sel, bomb: how === "bomb", shake: how === "shake" }); else playHand(how);
-  } else if (a === "pick") { const f = b.closest("#game") ? U : D, r = f.pick; f.pick = null; if (r) { f.o = Object.assign({}, f.o, { pick: false, hot: [id] }); r(id); } }
+  } else if (a === "double") { const k = b.dataset.k; if (!doubled.delete(k)) doubled.add(k); drawBill(); }
+  else if (a === "onto") takeTurn({ id: U.sel, to: b.dataset.pk || id });
+  else if (a === "seats") openTable(+b.dataset.n);
+  else if (a === "setup") drawSetup();
+  else if (a === "set") { U.show = U.show === b.dataset.k ? null : b.dataset.k; drawGame(Object.assign({}, U.o)); }
+  else if (a === "pick") { const id = b.dataset.pk || b.dataset.id, f = b.closest("#game") ? U : D, r = f.pick; f.pick = null; if (r) { f.o = Object.assign({}, f.o, { pick: false, hot: [id] }); r(id); } }
   else if (a === "freeflip") takeTurn({ id: null, flip: true });
   else if (a === "hint") { const mv = E.choose(G.s); U.sel = mv.id; U.hint = why(G.s, mv); say(U.hint); drawGame(); }
   else if (a === "odds") { U.odds = E.simulateCall(G.s, 400); drawGame(); }
   else if (a === "call") {
     const go = !!b.dataset.go, pts = E.score(G.s.cap[0]).total;
-    E.call(G.s, go); U.odds = null; G.log.unshift(`You ${go ? "said go" : "stopped"} at ${pts} points.`);
+    E.call(G.s, go); U.odds = null; G.log.unshift(`You ${go ? "said go" : "stopped"} at ${plural(pts, "point")}.`);
     settleRound(); saveGame(); drawGame(); nextMove();
-  } else if (a === "round") { const o = G.s.over; newRound(o.winner < 0 ? 0 : o.winner, o.winner < 0 ? G.s.carry * 2 : 1); }
-  else if (a === "restart") { G = null; newRound(0, 1); }
+  } else if (a === "round") { const o = G.s.over; newRound(o.winner < 0 ? 0 : o.winner, o.winner < 0 ? G.s.carry * 2 : 1, G.s.hands.length); }
+  else if (a === "restart") { const n = G.s.hands.length; G = null; newRound(0, 1, n); }
 });
-document.addEventListener("change", (e) => { if (e.target.id === "assist") { G.assist = e.target.checked; if (!U.busy) saveGame(); drawGame(); } });
+document.addEventListener("change", (e) => { 
+  const k = e.target.id;
+  if (k !== "assist" && k !== "fast") return;
+  G[k] = e.target.checked; pace = G.fast ? .45 : 1;
+  if (!U.busy) saveGame();
+  drawGame();
+});
+document.addEventListener("toggle", (e) => { if (e.target.id === "log") logOpen = e.target.open; }, true);
+/* Pointing at a card lights up its month everywhere on the table. */
+gameEl.addEventListener("pointerover", (e) => {
+  const c = e.target.closest("[data-id]"), m = c && G && G.assist && e.pointerType === "mouse" ? c.dataset.id.split("-")[0] : null;
+  $$(".hand [data-id], .floor [data-id]", gameEl).forEach((x) => x.classList.toggle("peek", !!m && x !== c && x.dataset.id.split("-")[0] === m));
+});
 
 function route() {
   const h = location.hash.slice(1), view = h.startsWith("practice") ? "practice" : h === "play" ? "play" : "learn", was = document.body.dataset.view;
@@ -506,7 +698,7 @@ function route() {
   $("#learn").hidden = view !== "learn"; $("#practice").hidden = view !== "practice"; $("#play").hidden = view !== "play";
   $$("nav a").forEach((a) => { const k = a.hash.slice(1); (k === h || (k === "practice" && view === "practice")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   if (view === "practice") openDrill(DRILLS.some((d) => "practice-" + d[0] === h) ? h.slice(9) : "match"); else drill = null;
-  if (view === "play") { if (!G) newRound(0, 1); else { if (!U.busy) { drawGame(); nextMove(); } } }
+  if (view === "play") { const n = store.get("seats", 0); if (!G) { if (n) openTable(n); else drawSetup(); } else if (!U.busy) { drawGame(); nextMove(); } }
   if (view !== "learn") scrollTo(0, 0);
   else if (was !== "learn" && h) { const t = document.getElementById(h); if (t) t.scrollIntoView(); }
 }
