@@ -20,6 +20,7 @@ knowledge-bank/
 ├── index.html              # The site. Pure HTML/CSS/JS, no build step.
 ├── data/
 │   └── resources.js        # All entries + category definitions. Edit this to add a link.
+├── go-stop/                # Standalone site: learn and play Go-Stop. Tests: node --test go-stop/engine.test.js
 ├── VERSION                 # Single line, semver. Bumped on every PR.
 ├── CHANGELOG.md            # Release notes. Updated on every PR.
 ├── CLAUDE.md               # Conventions for Claude Code sessions.
