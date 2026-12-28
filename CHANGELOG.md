@@ -26,6 +26,25 @@ Every PR must add an entry under `[Unreleased]` and bump `VERSION` accordingly.
   game against the computer. Served at `/go-stop/`.
 - Hwatu card drawings by Marcus Richert, based on hanafuda by Louie Mantia,
   under CC BY-SA 4.0. Credit and source in `go-stop/cards/LICENSE.md`.
+- Go-Stop: a three-player game against two computer opponents, next to the
+  one-on-one game. Seven cards each, call at 3 points, and a beaten go-caller
+  pays both shares. Each table keeps its own hand and totals.
+
+### Changed
+- Go-Stop play screen: every month has a fixed place on the floor, sets are
+  shown as cards, matches can be tapped on the floor, announcements no longer
+  cover the table, and the result shows which cards scored and who pays what.
+  Added a "Faster turns" option.
+- Go-Stop turns now play out like the real game: each card is lifted, grows,
+  and is slapped onto its match, then the deck card is flipped and slapped the
+  same way. Turns are slower, with a pause after each slap, and a line says
+  what was taken.
+- Go-Stop "What doubles the bill" shows each rule with real cards, and tapping
+  the rules adds them up on a sample 7 point win.
+
+### Fixed
+- Go-Stop: pressing "Deal the next hand" while a special move was still being
+  announced lost that hand's points.
 
 ## [0.1.0] - 2026-05-18
 
